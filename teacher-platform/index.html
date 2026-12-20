@@ -850,9 +850,9 @@ function itemEditor(ex, it0, fixed) {
   const draw = () => {
     const objs = ex.objs.filter((o) => o.unit === it.unit);
     const typeSel = h("select", {class:"i", id:"q_type", disabled:!!fixed, onchange:(e) => { it.type = e.target.value; if (it.type === "mcq") { it.opts = it.opts && it.opts.length >= 3 ? it.opts : ["", "", "", ""]; it.key = Number(it.key) || 0; } if (it.type === "tf") it.key = it.key === "خ" ? "خ" : "ص"; if (it.type === "match") it.opts = it.opts || []; draw(); }}, ...Object.entries(TYPES).map(([k, t]) => h("option", {value:k, selected:k === it.type}, t)));
-    const unitSel = h("select", {class:"i", id:"q_unit", onchange:(e) => { it.unit = e.target.value; it.obj = ""; draw(); }}, ...ex.units.map((u) => h("option", {value:u.id, selected:u.id === it.unit}, u.name || "—")));
-    const objSel = h("select", {class:"i", id:"q_obj", onchange:(e) => { it.obj = e.target.value; const o = objOf(ex, it.obj); if (o) it.level = o.level; draw(); }}, h("option", {value:""}, "— بلا هدف —"), ...objs.map((o) => h("option", {value:o.id, selected:o.id === it.obj}, o.text.slice(0, 80))));
-    const lvSel = h("select", {class:"i", id:"q_lv", onchange:(e) => { it.level = e.target.value; }}, ...LVK.map((k) => h("option", {value:k, selected:k === it.level}, LV[k])));
+    const unitSel = h("select", {class:"i", id:"q_unit", onchange:(e) => { it.unit = e.target.value; it.usrc = "teacher"; it.obj = ""; draw(); }}, ...ex.units.map((u) => h("option", {value:u.id, selected:u.id === it.unit}, u.name || "—")));
+    const objSel = h("select", {class:"i", id:"q_obj", onchange:(e) => { it.obj = e.target.value; const o = objOf(ex, it.obj); if (o) { it.level = o.level; it.lsrc = "teacher"; } draw(); }}, h("option", {value:""}, "— بلا هدف —"), ...objs.map((o) => h("option", {value:o.id, selected:o.id === it.obj}, o.text.slice(0, 80))));
+    const lvSel = h("select", {class:"i", id:"q_lv", onchange:(e) => { it.level = e.target.value; it.lsrc = "teacher"; }}, ...LVK.map((k) => h("option", {value:k, selected:k === it.level}, LV[k])));
     const pts = h("input", {class:"i num", id:"q_pts", inputmode:"decimal", value:it.pts, oninput:(e) => { it.pts = numv(e.target.value) ?? ""; }});
     const txt = h("textarea", {class:"i", id:"q_text", placeholder:it.type === "match" ? "السطر الأول: نص السؤال\nثم مقدمة في كل سطر" : "نص الفقرة", oninput:(e) => { it.text = e.target.value; }}); txt.value = it.text || "";
     let ans;
@@ -1250,7 +1250,8 @@ function reportHTML(ex) {
 <h1>تقرير ${ex.imp ? "فحص" : "تحليل"} اختبار ${esc(m.subject)} – ${esc(m.grade)}</h1><p class="mut">صدر في ${esc(new Date().toLocaleDateString("ar-SA-u-nu-latn", {dateStyle:"long"}))}${ex.imp ? " • الملف: " + esc((ex.imp.files || []).join("، ")) : ""}${S.name ? " • أعدّه: " + esc(S.name) : ""}</p>`;
   s += tbl(["المادة", "الصف", "القسم", "الفصل الدراسي", "الدور", "العام", "الدرجة", "المعلم"], [[m.subject, m.grade, [m.section, trackApplies(m.subject, m.section) && m.track].filter(Boolean).join(" – "), m.term, m.round, m.year, m.total, m.teacher]]);
   if (c) {
-    const vt = {ok:["ok", "مطابق لجدول المواصفات"], warn:["warn", "مطابق مع ملاحظات"], bad:["bad", "غير مطابق"], none:["warn", "لم تُبنَ الأسئلة"]}[c.verdict];
+    const Jv = judgeExam(ex).verdict; // one verdict everywhere: the same judgement the e-mail and the judge screen show
+    const vt = {ok:["ok", "مطابق لجدول المواصفات"], warn:["warn", "مطابق مع ملاحظات"], bad:["bad", "غير مطابق"], none:["warn", "لم تُبنَ الأسئلة"]}[Jv && Jv !== "none" ? Jv : c.verdict];
     s += `<h2>جدول المواصفات والمطابقة</h2><p>الحكم: <span class="${vt[0]}">${vt[1]}</span> — نسبة المطابقة ${pc(c.rate)} — مجموع الدرجات ${fmt(c.totalA, 1)} من ${fmt(c.sp.total)}</p>`;
     s += tbl(["المجال", "الوزن", ...LVK.map((k) => LV[k] + " (فعلي/مخطط)"), "المجموع"], c.sp.units.map((u, i) => [u.name, pc(c.sp.w[i], 1), ...LVK.map((k, j) => fmt(c.act[u.id][k].p, 1) + " / " + c.sp.pts[i][j]), c.sp.pts[i].reduce((a, b) => a + b, 0)]));
     if (c.dev.length) s += "<p><b>الانحرافات:</b> " + c.dev.map((d) => `${esc(d.u)} – ${d.lv}: ${d.d > 0 ? "زيادة" : "نقص"} ${fmt(Math.abs(d.d), 1)}`).join("، ") + "</p>";
@@ -1602,7 +1603,10 @@ function checkMailParts(ex, note, kind = "check", nTo = 1) {
   const subject = rep ? `تقرير اختبار ${m.subject || ""} – ${m.grade || ""}${m.teacher ? " – " + m.teacher : ""}` : `تقرير فحص اختبار ${m.subject || ""} – ${m.grade || ""}: ${V[1]}`;
   const hello = nTo === 1 && !rep && m.teacher ? "، " + m.teacher : "";
   const resLine = A ? `نتائج الطلاب: ${A.N} طالبًا • المتوسط ${pc(A.mean / A.T)}` : "";
+  // the same findings as the PDF report: the judgement rows, then the question-quality checks not already listed
   const issues = J.groups ? J.groups.flatMap((g) => g.rows.filter((r) => r.lvl !== "ok").map((r) => ({lvl:r.lvl, t:r.t}))) : [];
+  try { const seen = new Set(issues.map((r) => r.t)); for (const r of autoChecks(ex) || []) if (r.lvl !== "ok" && !seen.has(r.t)) { issues.push({lvl:r.lvl, t:r.t}); seen.add(r.t); } } catch (e) {}
+  issues.sort((a, b) => (a.lvl === "bad" ? 0 : 1) - (b.lvl === "bad" ? 0 : 1));
   const sign = (S.name || "قسم الإشراف الأكاديمي") + " — مدارس جواثا الأهلية";
   const col = {ok:"#1B7F4B", warn:"#9A6B00", bad:"#B42318"}[J.verdict] || "#555";
   const htmlBody = `<div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;font-size:14px;color:#14231C;line-height:1.7">
@@ -1619,34 +1623,50 @@ ${issues.length ? `<p><b>أبرز ما يحتاج معالجة:</b></p><ul>${iss
 const MAIL_ERR = {server_not_connected:"Gmail غير مربوط بحسابك في claude.ai. أضفه من الإعدادات ← Connectors ثم أعد المحاولة.", needs_reauth:"انتهت صلاحية ربط Gmail. أعد ربطه من إعدادات claude.ai ← Connectors.", selection_required:"لديك أكثر من حساب Gmail مربوط؛ اختر الحساب من النافذة التي يعرضها claude.ai ثم أعد المحاولة.",
   not_in_manifest:"لم تُمنح المنصة إذن الإرسال من Gmail. اضغط «إرسال» مرة أخرى واختر «السماح».", approval_required:"الإرسال يحتاج موافقتك. اضغط «إرسال» مرة أخرى واختر «السماح».", blocked_by_policy:"سياسة مؤسستك تمنع الإرسال من Gmail عبر هذه الصفحة."};
 // sends the e-mail straight to the teacher's inbox, with the report PDF attached
+// the school's own mail service: a Google Apps Script web app (GitHub Pages) or /api/mail (Netlify)
+const MAIL_TIMEOUT = 75000;
+async function postMail(tok, body) {
+  const url = CFG && CFG.mailScriptUrl;
+  // a static site (GitHub Pages) has no /api/mail: say so at once instead of waiting
+  if (!url && /github\.io$|pages\.dev$/.test(location.hostname)) return {ok:false, status:404, json:async () => ({error:"no_key"})};
+  const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), MAIL_TIMEOUT);
+  try {
+    if (!url) return await fetch("/api/mail", {method:"POST", signal:ctl.signal, headers:{"content-type":"application/json", authorization:"Bearer " + tok}, body:JSON.stringify(body)});
+    // text/plain avoids the browser's CORS pre-check, which Apps Script does not answer
+    const r = await fetch(url, {method:"POST", redirect:"follow", signal:ctl.signal, headers:{"content-type":"text/plain;charset=utf-8"}, body:JSON.stringify({...body, idToken:tok})});
+    const raw = await r.text(); let d; try { d = JSON.parse(raw); } catch (e) { d = {error:"bad_reply", detail:/<html/i.test(raw) ? "رابط خدمة البريد لا يعمل: انشر السكربت من جديد (Deploy ← Web app ← Who has access: Anyone) وانسخ رابط /exec." : raw.slice(0, 160)}; }
+    return {ok:!!d.ok, status:d.ok ? 200 : (d.error === "auth" ? 403 : 502), json:async () => d};
+  } catch (e) {
+    if (ctl.signal.aborted) return {ok:false, status:504, json:async () => ({error:"timeout", detail:"لم يرد خادم البريد خلال " + Math.round(MAIL_TIMEOUT / 1000) + " ثانية. افتح «المرسل» في Gmail حساب الخدمة للتأكد قبل إعادة الإرسال."})};
+    return {ok:false, status:0, json:async () => ({error:"network", detail:String(e && e.message || e).slice(0, 120)})};
+  } finally { clearTimeout(tm); }
+}
 async function mailReport(ex, to, opts = {}) {
   const toL = (Array.isArray(to) ? to : [to]).filter(okMail);
   const P = checkMailParts(ex, opts.note || "", opts.kind || "check", toL.length);
   const say = opts.say || (() => {});
   say("تجهيز التقرير بصيغة PDF…");
   let pdf = await htmlToPdfBlob(reportHTML(ex));
-  // 1) the school's Netlify version: the platform's own mail service (Brevo)
+  // 1) the school's own site (GitHub Pages + Apps Script, or Netlify + Brevo)
   if (S.fb && window.firebase && firebase.auth().currentUser) {
-    say("إرسال البريد…");
+    say("إرسال البريد عبر خدمة المدرسة… (قد يستغرق حتى نصف دقيقة)");
     let r = null;
     try { const tok = await firebase.auth().currentUser.getIdToken();
-      if (pdf.size > 4.5e6) pdf = await htmlToPdfBlob(reportHTML(ex), {scale:1.3, quality:.8});
-      r = await fetch("/api/mail", {method:"POST", headers:{"content-type":"application/json", authorization:"Bearer " + tok},
-        body:JSON.stringify({to:toL, cc:opts.cc || "", subject:P.subject, html:P.htmlBody, attachment:{name:P.filename, content:await blobToB64(pdf)}, fromName:"قسم الإشراف الأكاديمي – مدارس جواثا الأهلية"})}); } catch (e) { r = null; }
+      if (pdf.size > 1.5e6) { say("ضغط التقرير لتسريع الإرسال…"); pdf = await htmlToPdfBlob(reportHTML(ex), {scale:1.2, quality:.7}); say("إرسال البريد عبر خدمة المدرسة… (قد يستغرق حتى نصف دقيقة)"); }
+      r = await postMail(tok, ({to:toL, cc:opts.cc || "", subject:P.subject, html:P.htmlBody, attachment:{name:P.filename, content:await blobToB64(pdf)}, fromName:"قسم الإشراف الأكاديمي – مدارس جواثا الأهلية"})); } catch (e) { r = null; }
     if (r && r.ok) return {how:"sent", via:"المنصة"};
     let e = r ? await r.json().catch(() => ({})) : {};
     // a second try without the PDF (the full report goes in the mail body) when the attachment was the problem
-    if (r && r.status !== 404 && e.error !== "no_key" && e.error !== "auth") {
+    if (r && r.status !== 404 && !["no_key", "auth", "timeout", "network", "bad_reply", "quota"].includes(e.error)) {
       say("إعادة الإرسال والتقرير داخل نص الرسالة…");
       try { const tok = await firebase.auth().currentUser.getIdToken();
         const full = String(reportHTML(ex)).replace(/^[\s\S]*?<body[^>]*>/i, "").replace(/<\/body>[\s\S]*$/i, "").replace(/<script[\s\S]*?<\/script>/gi, "").slice(0, 800000);
-        const r2 = await fetch("/api/mail", {method:"POST", headers:{"content-type":"application/json", authorization:"Bearer " + tok},
-          body:JSON.stringify({to:toL, cc:opts.cc || "", subject:P.subject, html:P.htmlBody + '<hr><div dir="rtl">' + full + "</div>", fromName:"قسم الإشراف الأكاديمي – مدارس جواثا الأهلية"})});
+        const r2 = await postMail(tok, ({to:toL, cc:opts.cc || "", subject:P.subject, html:P.htmlBody + '<hr><div dir="rtl">' + full + "</div>", fromName:"قسم الإشراف الأكاديمي – مدارس جواثا الأهلية"}));
         if (r2.ok) return {how:"sent", via:"المنصة", inline:true};
         e = await r2.json().catch(() => e); } catch (x) {} }
     const BREVO_HINT = /sender|not.*valid|unauthori[sz]ed|ip/i.test(String(e.detail || "")) ? " — تحقق في Brevo من توثيق بريد المرسل (MAIL_FROM) ومن صلاحية المفتاح، ومن إلغاء تقييد عناوين IP في إعدادات الأمان." : "";
-    if (r && e.error && e.error !== "no_key" && r.status !== 404) throw new Error(e.error === "auth" ? "حسابك لا يملك صلاحية الإرسال. أضف بريدك إلى قائمة المعلمين/المشرفين في المنصة." : "تعذّر الإرسال (" + e.error + (e.detail ? ": " + String(e.detail).slice(0, 160) : "") + ")" + BREVO_HINT);
-    return {how:"mailto", P, pdf, why:"خدمة البريد غير مضبوطة بعد في Netlify (BREVO_API_KEY)."};
+    if (r && e.error && e.error !== "no_key" && r.status !== 404) throw new Error(e.error === "auth" ? "حسابك لا يملك صلاحية الإرسال. أضف بريدك إلى قائمة المعلمين/المشرفين في المنصة." : (e.error === "timeout" || e.error === "bad_reply" ? String(e.detail) : "تعذّر الإرسال (" + e.error + (e.detail ? ": " + String(e.detail).slice(0, 160) : "") + ")" + BREVO_HINT));
+    return {how:"mailto", P, pdf, why:"خدمة البريد غير مضبوطة بعد: أضف رابط Google Apps Script في config.js (mailScriptUrl)."};
   }
   // 2) the claude.ai link: the sender's own Gmail (asks once for permission)
   return gmailSend(ex, toL, P, pdf, opts, say);
@@ -3258,7 +3278,7 @@ function durMin(s) {
   if (/ونصف/.test(a) || (/نصف ساعه/.test(a) && h === 0)) h += 30; else if (/وربع/.test(a)) h += 15; else if (/الا ربع/.test(a)) h -= 15;
   return h || null;
 }
-const SUBJ_FAM = (s) => { const a = normAr(s); return /عربي|لغتي|الكفايات|كفايات|لغويه|نحو وصرف|بلاغه|الادب/.test(a) ? "اللغة العربية" : /رياض|math/i.test(s) ? "الرياضيات" : /علوم|فيزياء|كيمياء|احياء|science|physics|chem|bio/i.test(a + s) ? "العلوم" : /اجتماع|social/i.test(a + s) ? "الدراسات الاجتماعية" : /انجليز|english|ela\b/i.test(a + s) ? "اللغة الإنجليزية" : s; };
+const SUBJ_FAM = (s) => { const a = normAr(s); return /عربي|لغتي|لغيت|الخالد|اخلالد|الكفايات|كفايات|لغويه|نحو وصرف|بلاغه|الادب/.test(a) ? "اللغة العربية" : /رياض|math/i.test(s) ? "الرياضيات" : /علوم|فيزياء|كيمياء|احياء|science|physics|chem|bio/i.test(a + s) ? "العلوم" : /اجتماع|social/i.test(a + s) ? "الدراسات الاجتماعية" : /انجليز|english|ela\b/i.test(a + s) ? "اللغة الإنجليزية" : s; };
 // unified reference library: Egyptian ministry specs + Saudi (Al-Ahsa / Eastern region) spec tables
 const ALL_SPECS = [...EG_SPECS, ...SA_SPECS].map((s) => { const L = s.lv || {}; let p;
   if (L.t != null || L.f != null || L.h != null) { const sm = (L.t || 0) + (L.f || 0) + (L.a || 0) + (L.h || 0); p = {k:((L.t || 0) + (L.f || 0)) / sm * 100, a:(L.a || 0) / sm * 100, r:(L.h || 0) / sm * 100}; }
@@ -3640,7 +3660,7 @@ function judgeExam(ex) {
   const T = Number(m.total) || 0;
   if (!out.spec && (intl || ex.refId === "none")) add(gq, Math.abs(totalA - T) < .05 ? "ok" : "bad", `مجموع درجات الفقرات ${fmt(totalA, 1)} من ${fmt(T)}.`);
   const miss = ["subject", "grade", "term", "duration", "total"].filter((k) => !String(m[k] || "").trim());
-  if (!ex.imp) add(gq, miss.length ? "warn" : "ok", miss.length ? "بيانات أساسية ناقصة (المادة، الصف، الفصل، الزمن، الدرجة)." : "البيانات الأساسية مكتملة (المادة – الصف – الفصل – الزمن – الدرجة).");
+  if (!ex.imp) add(gq, miss.length ? "warn" : "ok", miss.length ? "بيانات أساسية ناقصة: " + miss.map((k) => ({subject:"المادة", grade:"الصف", term:"الفصل", duration:"الزمن", total:"الدرجة"})[k]).join("، ") + "." : "البيانات الأساسية مكتملة (المادة – الصف – الفصل – الزمن – الدرجة).");
   const c = ex.imp && ex.imp.noUnits ? null : compliance(ex); if (c && !out.spec && !intl && ex.refId === "none") add(gq, c.verdict === "ok" ? "ok" : c.verdict === "warn" ? "warn" : "bad", `المطابقة لجدول مواصفات المعلم: ${pc(c.rate)}.`);
   for (const r of autoChecks(ex)) if (!/مجموع درجات الفقرات|البيانات الأساسية|بيانات أساسية|جدول المواصفات|لوزن النسبي/.test(r.t) && !(ex.imp && /نموذج إجابة|موقع الإجابة|عبارات الصواب \d|الإجابة الصحيحة/.test(r.t))) add(gq, r.lvl === "bad" ? "warn" : r.lvl, r.t);
   { const isO = (t) => ["mcq", "tf", "match", "comp"].includes(t), tp = totalA || 1, ob = ptsBy((i) => isO(i.type)) / tp * 100, gt = G("تنوع الأسئلة بين الموضوعي والمقالي");
@@ -3858,7 +3878,7 @@ async function pdfText(pdf) {
       cur.push({s:it.str || "", x:it.transform[4], w:it.width || 0, fs:Math.hypot(it.transform[0], it.transform[1]) || it.height || 10}); }
     lines.push(cur); }
   const join = (L) => { let line = "", pv = null; for (const it of L) { if (pv && line && !/\s$/.test(line) && !/^\s/.test(it.s)) { const gap = Math.min(Math.abs(it.x - (pv.x + pv.w)), Math.abs(pv.x - (it.x + it.w))); if (gap > it.fs * 0.18) line += " "; } line += it.s; pv = it; } return line; };
-  const logical = lines.map(join).join("\n").normalize("NFKC");
+  const logical = fixPdfAr(lines.map(join).join("\n").normalize("NFKC"));
   const fwd = (logical.match(/(^|\s)ال[\u0621-\u064A]/g) || []).length, rev = (logical.match(/[\u0621-\u064A]لا(\s|$)/g) || []).length;
   if (rev <= fwd || rev < 3) return logical;
   // visual order: read glyph runs right→left (each run's own text is already logical); keep Latin/digit runs left→right
@@ -3951,12 +3971,13 @@ ${text ? "النص:\n" + text.slice(0, 5000) + "\n" : ""}الإخراج: كائ�
 - "total": الدرجة الكلية رقمًا إن كُتبت. "duration": الزمن كما كُتب (مثل: ساعتان). "grade": الصف كما كُتب (مثل: الرابع الابتدائي / Grade 5).
 - "studentBox": هل توجد خانة لاسم الطالب؟ "instructions": هل توجد تعليمات عامة أو تعليمات لكل سؤال؟ "lang": لغة الأسئلة.`;
 }
-function qPrompt(ctx, idx, nParts, hasImg, text) {
+function qPrompt(ctx, idx, nParts, hasImg, text, prevN) {
   const units = ctx.units.length ? ctx.units.map((u, i) => `${i}| ${u}`).join("\n") : "";
   const stds = ctx.stds && ctx.stds.length ? ctx.stds.map((c) => `${c} | ${ctx.stdDesc(c).slice(0, 80)}`).join("\n") : "";
   return `أمامك ${hasImg ? "صورة" : "نص"} الجزء ${idx} من ${nParts} من ورقة اختبار ${ctx.subject ? "لمادة " + ctx.subject : ""} ${ctx.grade ? "– " + ctx.grade : ""} أرسلها معلم للتحكيم.
 ${text ? "النص:\n" + text + "\n" : ""}استخرج كل الأسئلة الفرعية (المفردات) في هذا الجزء كما هي دون إعادة صياغة. لا تخترع أسئلة.
-- "n": رقم السؤال الرئيس الذي تتبع له المفردة (السؤال الأول = 1، الثاني = 2 …). إن استمر سؤال من الجزء السابق فاستعمل رقمه نفسه.
+- "n": رقم السؤال الرئيس الذي تتبع له المفردة (السؤال الأول = 1، الثاني = 2، الثالث = 3، الرابع = 4 …) كما هو مكتوب في عنوان السؤال الرئيس، لا ترتيب ظهوره في هذا الجزء. ${prevN ? "آخر سؤال رئيس في الأجزاء السابقة هو رقم " + prevN + "؛ فالمفردات التي تسبق أول عنوان سؤال رئيس في هذا الجزء تتبعه (n = " + prevN + ")." : ""}
+- تجاهل: جدول رصد الدرجات في الغلاف (السؤال الأول 16، السؤال الثاني 8 …)، والتعليمات، ونموذج الإجابة وتوزيع الدرجات وكل ما بعد «انتهت الأسئلة».
 - "t": mcq (اختيار من متعدد) أو tf (صواب وخطأ) أو match (مزاوجة) أو comp (أكمل) أو essay (مقالي / علل / فسّر / قارن / ارسم / حل مسألة).
 - "p": درجة المفردة كما كُتبت في الورقة. إن كُتبت درجة للسؤال الرئيس فقط فوزّعها بالتساوي على مفرداته واجعل "pd": true. إن لم تُكتب أي درجة اجعل "p": null.
 - "l": المستوى المعرفي: k = معرفة (تذكّر وفهم)، a = تطبيق، r = استدلال (تحليل وتقويم وإبداع).
@@ -4070,7 +4091,7 @@ async function runExamCheck(o) {
         if (ctl.signal.aborted) return;
         say(`استخراج الأسئلة: الجزء ${i + 1} من ${parts.length}…`, 18 + 75 * i / parts.length);
         const p = await partPayload(parts[i]);
-        let r; try { r = await aiJSON(qPrompt(ctx, i + 1, parts.length, !!p.images.length, p.images.length ? "" : p.text), p.images, {signal:ctl.signal}); } catch (x) { if (ctl.signal.aborted) return; if (x && x.code === "invalid_json") { notes.push("تعذّر فهم الجزء " + (i + 1) + "؛ تُرك."); continue; } throw x; }
+        let r; const prevN = raw.length ? Number(raw[raw.length - 1].n) || 0 : 0; try { r = await aiJSON(qPrompt(ctx, i + 1, parts.length, !!p.images.length, p.images.length ? "" : p.text, prevN), p.images, {signal:ctl.signal}); } catch (x) { if (ctl.signal.aborted) return; if (x && x.code === "invalid_json") { notes.push("تعذّر فهم الجزء " + (i + 1) + "؛ تُرك."); continue; } throw x; }
         if (Array.isArray(r)) raw.push(...r);
       }
     } else {
@@ -4090,7 +4111,7 @@ async function runExamCheck(o) {
       const n = Number(q.n) || lastN; lastN = n;
       let s = secs[n]; if (!s) { s = secs[n] = {id:rid("sec"), type:t === "essay" ? "essay" : t, instr:(SEC_DEF[t] || SEC_DEF.essay).instr, note:"", lines:6}; ex.sections.push(s); }
       const u = Number.isInteger(q.u) && ex.units[q.u] ? ex.units[q.u] : q.un ? unitByName(q.un) : genUnit();
-      const it = {id:rid("q"), type:t, unit:u.id, level:LVK.includes(q.l) ? q.l : lvGuess(q.q || ""), obj:"", pts:numv(q.p) || 0, text:String(q.q || "").trim(), sec:s.id, std:q.std || ""};
+      const it = {id:rid("q"), type:t, unit:u.id, level:LVK.includes(q.l) ? q.l : lvGuess(q.q || ""), obj:"", pts:numv(q.p) || 0, text:String(q.q || "").trim(), sec:s.id, std:q.std || "", lsrc:q.lsrc || (useAI ? "ai" : "guess"), usrc:useAI ? "ai" : (Number.isInteger(q.u) ? "guess" : "none")};
       if (t === "mcq") { it.opts = (q.op || []).map(String).filter(Boolean).slice(0, 5); if (it.opts.length < 2) { it.type = "essay"; it.key = ""; } else it.key = Number.isInteger(q.k) ? q.k : 0; }
       else if (t === "tf") it.key = q.k === "خ" ? "خ" : "ص"; else if (t === "match") { it.opts = (q.op || []).map(String); it.key = q.k == null ? "" : String(q.k); } else it.key = q.k == null ? "" : String(q.k);
       ex.items.push(it);
@@ -4151,8 +4172,11 @@ function lvGuess(q) { const a = normAr(q || ""); if (/(اقترح|استنتج|�
 function matchSubject(s) { if (!s) return ""; const f = SUBJ_FAM(s); return SUBJECTS.includes(f) ? f : SUBJECTS.find((x) => normAr(s).includes(normAr(x).replace(/^ال/, ""))) || s; }
 function normTerm(t) { const a = normAr(t || ""); return /الاول|first|1/.test(a) ? "الأول" : /الثاني|second|2/.test(a) ? "الثاني" : /الثالث|third|3/.test(a) ? "الثالث" : ""; }
 function headerFromText(t) {
-  const KW = /\s*(?:الدرجة|الصف|الزمن|الفصل|العام|المادة|التاريخ|اسم|المعلم)/;
-  const g = (re) => { const m = t.match(re); if (!m) return null; let v = m[1].split(/\s{2,}|\t/)[0]; const k = v.search(KW); if (k > 1) v = v.slice(0, k); v = v.trim().replace(/[:：]$/, "").trim(); return v || null; };
+  t = fixPdfAr(t).replace(/\u0640/g, "");
+  // the header is what comes before the first main question (the passage and items are not header data)
+  const q1 = t.search(/\n\s*(?:السؤال|السوال)\s*(?:الأول|الاول|1)\s*[:：\-–(]/); if (q1 > 0) t = t.slice(0, q1);
+  const KW = /\s*(?:الدرجة|الصف|الزمن|الفصل|العام|المادة|التاريخ|اسم|المعلم|رقم الجلوس|السؤال|القسم|المرحلة|الدور|التوقيع)/;
+  const g = (re) => { const m = t.match(re); if (!m) return null; let v = m[1].split(/\s{2,}|\t/)[0]; const k = v.search(KW); if (k >= 0) v = v.slice(0, k); v = v.trim().replace(/[:：]$/, "").trim(); return v && /[\u0621-\u064A\dA-Za-z]/.test(v) ? v : null; };
   return {school:g(/(مدارس?[^\n|]{3,40})/), subject:g(/(?:المادة|مادة)\s*[:：]?\s*([^\n|]{2,30})/), grade:g(/(?:الصف)\s*[:：]?\s*([^\n|]{2,30})/), term:g(/(?:الفصل الدراسي)\s*[:：]?\s*([^\n|]{2,20})/),
     year:g(/(?:العام الدراسي|للعام)\s*[:：]?\s*([^\n|]{4,20})/), duration:g(/(?:الزمن|زمن الاختبار)\s*[:：]?\s*([^\n|]{2,25})/), total:g(/(?:الدرجة الكلية|الدرجة|المجموع)\s*[:：]?\s*\(?(\d{1,3})/), date:g(/(?:التاريخ)\s*[:：]?\s*([^\n|]{4,25})/),
     teacher:g(/(?:المعلم|معلم المادة|اسم المعلم)\s*[:：]?\s*([^\n|]{3,30})/), studentBox:/اسم الطالب|اسم الطالبة|Name/i.test(t), instructions:/تعليمات|اقرأ|أجب|اجب عن|اختر|ضع علامة|أكمل|اكمل/.test(t), lang:/[a-z]{4,}/i.test(t.replace(/[^a-z؀-ۿ]/gi, "").slice(0, 400)) && !/[؀-ۿ]{20,}/.test(t.slice(0, 2000)) ? "en" : "ar"};
@@ -4199,6 +4223,14 @@ const ORD_N = {"الاول":1, "الأول":1, "الثاني":2, "الثالث":
 const UNIT_KW = [[/املاء|الاملائي|همز|التاء المربوطه|الالف اللينه/, /املاء|املائي/], [/نحو|اعرب|الفاعل|المبتدا|الخبر|المفعول|الجمله الاسميه|الجمله الفعليه|كان واخواتها|ان واخواتها|حروف الجر/, /نحو|نحوي/],
   [/بخط|انسخ|خط النسخ|خط الرقعه|الرسم الكتابي/, /خط|الرسم الكتابي|كتابي$/], [/عبر|اكتب فقره|اكتب موضوع|تعبير|انشاء/, /تعبير|كتابيه|الكتابيه|الاتصال الكتابي/], [/انشود|نشيد|الابيات|القصيده/, /اناشيد|نشيد/],
   [/استمع|المسموع/, /استماع/], [/اقرا النص|النص التالي|من النص|في النص|الفقره|القطعه/, /قراء|القرائي|فهم/], [/اسلوب|تعجب|نداء|استفهام|امر|نهي/, /اسلوب/], [/اسم|فعل|حرف|صنف/, /صنف/]];
+// within a main question that covers several branches: the branch whose keywords the item uses
+// PDF text may turn the «لا» ligature into «ال» inside words (الإمالئي ← الإملائي); a second reading for matching only
+const laFix = (s) => String(s).replace(/([\u0621-\u064A])ال(?=[\u0621-\u064A])/g, "$1لا");
+function kwUnit(txt, units, among, fb) {
+  const a = normAr(txt) + " " + laFix(normAr(txt));
+  for (const [q, un] of UNIT_KW) if (q.test(a)) { const i = among.find((j) => un.test(normAr(units[j]))); if (i != null) return i; }
+  return among.includes(fb) ? fb : among[0];
+}
 function guessUnitIdx(txt, units) {
   if (!units.length) return null; const a = normAr(txt);
   const words = (s) => normAr(s).replace(/[()،,.:\-–؟?]/g, " ").split(/\s+/).filter((w) => w.length > 3);
@@ -4216,12 +4248,78 @@ function guessSubject(text) {
     ["الدراسات الاجتماعية", /الخريطه|حضاره|موقع|المناخ|الدوله|التاريخ|السكان|القاره/g], ["الدراسات الإسلامية", /الحديث|الايه|التوحيد|الفقه|التفسير|صلي الله عليه وسلم|رضي الله/g]];
   const best = S2.map(([n, re]) => [n, score(re)]).sort((a, b) => b[1] - a[1])[0]; return best[1] >= 3 ? best[0] : "";
 }
+// what the paper itself states after «انتهت الأسئلة»: the answer key and the teacher's level/marks table
+function paperExtras(rows, tail, units) {
+  const L = {"أ":0, "ا":0, "ب":1, "ج":2, "د":3, "a":0, "b":1, "c":2, "d":3};
+  // item type from the wording (a stem with sub-parts أ) ب) is not a multiple-choice question)
+  for (const r of rows) {
+    const q = String(r.q || "").trim(), a = normAr(q);
+    const inl = q.split(/\s*(?:^|\s)[َُِ]?([أابجد])\)\s*/).filter((x, i) => i % 2 === 0).map((x) => x.trim());
+    if (/^(اكمل|أكمل)/.test(a)) { r.t = "comp"; r.op = []; }
+    else if (/^(صل|صِل|وصل|اربط|صل كل)/.test(a.replace(/[ًٌٍَُِّْ]/g, ""))) { r.t = "match"; }
+    else if (/^(اكتب|مثل|استخرج|صوب|ادخل|حدد|علل|اعرب|بين|وضح|فسر|قارن|ابد)/.test(a.replace(/[ًٌٍَُِّْ]/g, ""))) { r.t = "essay"; r.op = []; }
+    else if ((!r.op || r.op.length < 2) && inl.length >= 4) { r.op = inl.slice(1).filter(Boolean); r.q = inl[0].replace(/[:：]\s*$/, ""); if (r.op.length >= 2) r.t = "mcq"; }
+  }
+  if (!tail) return;
+  tail = fixPdfAr(tail);
+  // levels: «موضوعي معرفة 7 7» rows in order (count, marks) — used only when they add up to this paper's items
+  const LV2 = {"معرفه":"k", "معرفة":"k", "تطبيق":"a", "استدلال":"r", "استدالل":"r"};
+  const lvRows = [...tail.matchAll(/(موضوعي|مقالي)\s+(معرفة|معرفه|تطبيق|استدلال|استدالل)\s+(\d+)\s+(\d+(?:[.,]\d+)?)/g)].map((m) => ({lv:LV2[m[2]], n:Number(m[3])}));
+  if (lvRows.length && lvRows.reduce((s, x) => s + x.n, 0) === rows.length) { let i = 0; for (const x of lvRows) for (let k = 0; k < x.n; k++, i++) { rows[i].l = x.lv; rows[i].lsrc = "paper"; } }
+  // answer key: «1. ب) …» → option index; other answers kept as the model answer
+  const ki = tail.search(/(^|\n)\s*(?:ال)?(?:إ|ا)جابات\s*(\n|$)|نموذج\s*(?:ال)?(?:إ|ا)جابة/);
+  if (ki < 0) return;
+  const body = tail.slice(ki), keys = {};
+  const re = /(?:^|\n)\s*(\d{1,2})\s*[.)\-]\s*([\s\S]*?)(?=\n\s*\d{1,2}\s*[.)\-]\s|$)/g; let m;
+  while ((m = re.exec(body))) { const n = Number(m[1]); if (n >= 1 && n <= rows.length && !(n in keys)) keys[n] = m[2].replace(/\s+/g, " ").trim(); }
+  if (Object.keys(keys).length < rows.length * 0.6) return;
+  rows.forEach((r, i) => { const k = keys[i + 1]; if (!k) return; const lm = k.match(/^[َُِ]?([أابجد])\s*\)/);
+    if (r.t === "mcq" && lm) r.k = L[lm[1]]; else if (r.t !== "mcq") r.k = k.slice(0, 600); });
+}
+// options laid out in table cells come out of a PDF broken: «ُج)» with a stray mark, «… ب)» with the letter at the end, words wrapped onto their own line
+function tidyOptLines(lines) {
+  const OPT = /(^|\s)([أابجد])\)/;
+  for (let i = 0; i < lines.length; i++) {
+    let l = lines[i].replace(/[\u064B-\u0652\u0640]+([أابجد])\)/g, " $1)").replace(/\s+/g, " ").trim();
+    l = l.replace(/^([^()]{1,40}?)\s+(أ|ا)\)\s+(?=ب\))/, "$2) $1 ");
+    const end = l.match(/^(.*\S)\s+([أابجد])\)$/); if (end && !OPT.test(end[1])) l = end[2] + ") " + end[1];
+    else if (end) l = end[1].replace(/\s+([أابجد])\)\s*$/, "") + " " + end[2] + ") ";
+    lines[i] = l;
+  }
+  for (let i = lines.length - 1; i > 0; i--) {
+    const l = lines[i].trim();
+    // a sub-part heading «(هـ) أجب عما يأتي» is an instruction, not an option or an item
+    if (/^\(\s*(?:[أابجدو]|هـ|ه)\s*\)\s*(?:اختر|أجب|اجب|ضع|صل|صِل|أكمل|اكمل|اقرأ|اقرا)/.test(l)) { lines[i] = ""; continue; }
+    // a short wrapped word under an option line belongs to that line
+    if (l && l.length <= 22 && !OPT.test(l) && !/^\d{1,2}\s*[.)\-]/.test(l) && !/^(?:السؤال|أولًا|أولاً|ثانيًا|ثانياً|ثالثًا)/.test(l) && OPT.test(lines[i - 1]) && !/[.؟?:]$/.test(l)) { lines[i - 1] = lines[i - 1].replace(/\s*$/, " ") + l; lines[i] = ""; }
+  }
+}
+// PDF text often breaks «الأ/الإ» into «األ/اإل»; repair it before reading
+const fixPdfAr = (t) => { let s = String(t || "").replace(/ا([أإآ])ل/g, "ال$1");
+  // Word-made PDFs sometimes swap «ال» + letter everywhere (املدرسة، املتوسط، اخلالدة); repair only when that pattern is clearly present
+  if ((s.match(/(^|[\s(«])ام(?:ل|لت|لد)|(^|[\s(«])ا[\u0621-\u064A]ل[\u0621-\u064A]{2,}/g) || []).length >= 6 && (s.match(/(^|[\s(«])امل/g) || []).length >= 2)
+    s = s.replace(/(^|[\s(«])ا([بتثجحخدذرزسشصضطظعغفقكمنهوي])ل([\u0621-\u064A]{2,})/g, "$1ال$2$3");
+  return s; };
 function parseExamOffline(text, units) {
-  const lines = normD(text).split("\n"), blocks = []; let cur = {head:"", lines:[]};
+  text = fixPdfAr(text);
+  // the questions end at «انتهت الأسئلة»: the answer key and grade table after it are not items
+  const endQ = text.search(/انتهت\s*(?:ال)?(?:أ|ا)سئلة/);
+  let tail = "";
+  if (endQ > 200) { tail = normD(text.slice(endQ)); text = text.slice(0, endQ); }
+  const lines = normD(text).split("\n").filter((l) => !/^\s*(?:يتبع|المجم\S*وع\b|المجموع)/.test(l)), blocks = []; let cur = {head:"", lines:[]};
+  tidyOptLines(lines);
+  const COVER_ROW = /^\s*السؤال\s+\S+\s+\d+(?:[.,]\d+)?\s*$/; // «السؤال الأول 16» in the cover grade table
   const HEAD = /^\s*(?:\(?\s*)?(?:السؤال|الستؤال|السوال|السؤ ال|س)\s*(الاول|الأول|الثاني|الثالث|الرابع|الخامس|السادس|السابع|الثامن|التاسع|العاشر|\d{1,2})(?=[\s:：\-–(.)]|$)/;
-  for (const l of lines) { if (HEAD.test(l) && l.length < 160) { if (cur.lines.length || cur.head) blocks.push(cur); cur = {head:l, lines:[l]}; } else cur.lines.push(l); }
+  const coverMarks = {}; for (const l of lines) { const cm = COVER_ROW.test(l) && l.match(HEAD); if (cm) { const k = ORD_N[normAr(cm[1])] || Number(cm[1]); const v = Number((l.match(/(\d+(?:[.,]\d+)?)\s*$/) || [])[1]); if (k && v) coverMarks[k] = v; } }
+  for (const l of lines) { if (HEAD.test(l) && l.length < 160 && !COVER_ROW.test(l)) { if (cur.lines.length || cur.head) blocks.push(cur); cur = {head:l, lines:[l]}; } else cur.lines.push(l); }
   blocks.push(cur);
-  const markOf = (s) => { const m = String(s).match(/(\d+(?:[.,]\d+)?)\s*(?:درجة|درجات|درجه|دزج\S*|درح\S*|دوج\S*|درج\S*|marks?|pts?)|(درجتان|درجتين)|(درجة واحدة|درجه واحده)/); return m ? (m[1] ? Number(m[1].replace(",", ".")) : m[2] ? 2 : 1) : null; };
+  const markOf = (s) => { const sl = String(s).match(/\(\s*\/\s*(\d+(?:[.,]\d+)?)\s*\)|\/\s*\(\s*[^\d()]{0,4}?(\d+(?:[.,]\d+)?)\s*\)|\(\s*(\d+(?:[.,]\d+)?)\s*\/\s*\)/); if (sl) return Number((sl[1] || sl[2] || sl[3]).replace(",", "."));
+    const t = String(s).replace(/½/g, ".5").replace(/¼/g, ".25").replace(/(\d)\s*[٫]\s*(\d)/g, "$1.$2");
+    if (/(?:^|[\s(\[])(?:درجة|درجه)\s+و\s*نصف/.test(t) && !/\d\s*(?:درجة|درجه)\s+و\s*نصف/.test(t)) return 1.5;
+    const m = t.match(/(\d+(?:[.,]\d+)?)\s*(?:درجة|درجات|درجه|دزج\S*|درح\S*|دوج\S*|درج\S*|د(?=[\s)\]]|$)|marks?|pts?|points?)(\s+و\s*نصف)?|(درجتان|درجتين)|(درجة واحدة|درجه واحده)|(نصف درجة|نصف درجه)|(ربع درجة|ربع درجه)|\[\s*(\d+(?:[.,]\d+)?)\s*\]\s*$|\(\s*(\d+(?:[.,]\d+)?)\s*(?:marks?|pts?)\s*\)/i);
+    if (!m) return null;
+    if (m[1]) return Number(m[1].replace(",", ".")) + (m[2] ? 0.5 : 0);
+    return m[3] ? 2 : m[4] ? 1 : m[5] ? 0.5 : m[6] ? 0.25 : m[7] ? Number(m[7].replace(",", ".")) : m[8] ? Number(m[8].replace(",", ".")) : null; };
   const out = []; let n = 0;
   const anyHead = blocks.some((x) => x.head);
   for (const b of blocks) {
@@ -4229,15 +4327,18 @@ function parseExamOffline(text, units) {
     let qs = parseQuestionsText(b.lines.join("\n"));
     // scanned / OCR text: numbering is often lost — treat each substantial line of the block as an item
     const content = b.lines.slice(b.head ? 1 : 0).map((l) => l.trim()).filter((l) => l.length >= 8 && !/^\(?\s*[أابجدهـa-d]\s*[)\-.]/.test(l) && !EXAM_HDR_RE.test(l));
-    if (content.length && qs.length < content.length * 0.7) { const alt = content.flatMap((l) => parseQuestionsText((b.head ? b.head + "\n" : "") + "1) " + l.replace(/^[^\u0621-\u064AA-Za-z(]{0,4}\)?\s*/, ""))); if (alt.length > qs.length) qs = alt; }
+    if (content.length && qs.length < 3 && qs.length < content.length * 0.7) { const alt = content.flatMap((l) => parseQuestionsText((b.head ? b.head + "\n" : "") + "1) " + l.replace(/^[^\u0621-\u064AA-Za-z(]{0,4}\)?\s*/, ""))); if (alt.length > qs.length) qs = alt; }
     if (!qs.length) continue;
     const hn = b.head ? (ORD_N[normAr(b.head.match(HEAD)[1])] || Number(b.head.match(HEAD)[1]) || n + 1) : null;
     n = hn || n + 1;
-    const secMarks = b.head ? markOf(b.head) : null, hu = b.head ? guessUnitIdx(b.head, units) : null;
-    const rows = qs.map((q) => { const p = markOf(q.q); const u = guessUnitIdx(q.q, units); return {t:q.t, q:q.q.replace(/\(?\s*\d+(?:[.,]\d+)?\s*(?:درجة|درجات|درجه)\s*\)?/g, "").trim(), op:q.op, k:null, p, l:lvGuess(q.q), n, u:hu != null ? hu : u}; });
+    const hn0 = b.head ? (ORD_N[normAr(b.head.match(HEAD)[1])] || Number(b.head.match(HEAD)[1])) : null, secMarks = b.head ? (markOf(b.head) ?? coverMarks[hn0] ?? null) : null, hu = b.head ? guessUnitIdx(b.head, units) : null;
+    // a main question that covers two branches (e.g. «الرسم الإملائي والرسم الكتابي»): each item keeps its own branch
+    const hA = b.head ? normAr(b.head) + " " + laFix(normAr(b.head)) : "", hMulti = units.map((un, i) => [i, normAr(un).replace(/^ال/, "")]).filter(([, w]) => w.length > 3 && hA.includes(w)).map(([i]) => i);
+    const rows = qs.map((q) => { const p = markOf(q.q); const u = guessUnitIdx(q.q, units); return {t:q.t, q:q.q.replace(/\(?\s*\d+(?:[.,]\d+)?\s*(?:درجة|درجات|درجه)\s*\)?/g, "").replace(/\(\s*\/\s*\d+(?:[.,]\d+)?\s*\)|\/\s*\(\s*[^\d()]{0,4}?\d+(?:[.,]\d+)?\s*\)|\(\s*\d+(?:[.,]\d+)?\s*\/\s*\)/g, "").trim(), op:q.op, k:null, p, l:lvGuess(q.q), n, u:hMulti.length > 1 ? kwUnit(q.q, units, hMulti, u) : hu != null ? hu : u}; });
     if (secMarks && rows.every((r) => !r.p)) { const w = rows.map((r) => r.t === "essay" ? 2 : 1), sw = w.reduce((a, c) => a + c, 0); let acc = 0; rows.forEach((r, i) => { r.p = i < rows.length - 1 ? Math.round(secMarks * w[i] / sw * 100) / 100 : Math.round((secMarks - acc) * 100) / 100; acc += r.p; r.pd = true; }); }
     out.push(...rows);
   }
+  if (out.length) paperExtras(out, tail, units);
   if (!out.length) { let nn = 0, pt = null; return parseQuestionsText(text).map((q) => { if (q.t !== pt) { nn++; pt = q.t; } const u = guessUnitIdx(q.q, units); return {t:q.t, q:q.q, op:q.op, k:null, p:markOf(q.q), l:lvGuess(q.q), n:nn, u}; }); }
   return out;
 }
@@ -4829,5 +4930,47 @@ function secProfile(sec) {
     h("details", {}, h("summary", {style:"cursor:pointer;font-weight:700"}, "ضوابط مدارس جواثا الأهلية المطبّقة في الحكم"), h("ol", {class:"small"}, ...JAW_RULES.map((t) => h("li", {}, t)))));
 }
 
+
+// ================= objective verdict: «غير مطابق» only for violations read with certainty from the paper =================
+(function () {
+  const _jx = judgeExam;
+  const LVRX = /مستوى «|المستويات المعرفية|المستوى المعرفي|أسئلة «الاستدلال»|ترتيب الفقرات/, UNRX = /خلايا جدول المواصفات|توزيع الدرجات على|الوزن النسبي|الوحدات|الفروع|الأقسام|المجالات|المجال/, PTRX = /مجموع درجات|درجات الأسئلة الرئيسة|من الدرجات|الموضوعية .*٪/;
+  judgeExam = function (ex) {
+    const out = _jx(ex); if (!out || out.verdict === "none" || !out.groups) return out;
+    const its = ex.items || [], imp = ex.imp;
+    const lvG = imp ? its.filter((i) => i.lsrc === "guess").length : 0;
+    const unG = imp ? its.filter((i) => i.usrc === "guess" || i.usrc === "none").length : 0;
+    const ptG = !!(imp && imp.ptsHow && !["paper", "file"].includes(imp.ptsHow));
+    const soft = [];
+    for (const g of out.groups) for (const r of g.rows) {
+      if (r.lvl !== "bad") continue;
+      const why = lvG && LVRX.test(r.t) ? "المستوى المعرفي" : unG && UNRX.test(r.t) ? "الوحدة/الفرع" : ptG && PTRX.test(r.t) ? "درجات الفقرات" : "";
+      if (why) { r.lvl = "warn"; r.t += ` (مبني على تقدير آلي لـ${why} لم يؤكده المعلم، فلا يُعدّ مخالفة مؤكدة)`; r.d = r.d || `أكّد ${why} لكل فقرة في «بناء الاختبار» ليصبح هذا البند حكمًا نهائيًا.`; soft.push(why); }
+    }
+    const all = out.groups.flatMap((g) => g.rows);
+    out.verdict = all.some((r) => r.lvl === "bad") ? "bad" : all.some((r) => r.lvl === "warn") ? "warn" : "ok";
+    out.counts = {bad:all.filter((r) => r.lvl === "bad").length, warn:all.filter((r) => r.lvl === "warn").length, ok:all.filter((r) => r.lvl === "ok").length};
+    const rows = [{lvl:"ok", t:"قاعدة الحكم: «غير مطابق» فقط عند مخالفة مؤكدة مقروءة من الورقة لبند في المواصفة الرسمية أو ضوابط المدرسة (الدرجة الكلية، عدد الأسئلة ودرجاتها، الزمن، النص المحال إليه، نوع الأسئلة). ما بُني على تقدير آلي يظهر ملاحظةً للتحقق لا مخالفة."}];
+    if (imp) {
+      const read = [imp.ptsHow === "paper" ? "درجات الفقرات" : imp.ptsHow === "file" ? "الدرجات (من ملف التوزيع)" : "", its.some((i) => i.lsrc === "paper") ? "المستويات (من جدول المعلم المرفق)" : "", "عدد الأسئلة الرئيسة والفقرات"].filter(Boolean);
+      const est = [lvG ? `المستوى المعرفي لـ ${lvG} فقرة` : "", unG ? `الوحدة/الفرع لـ ${unG} فقرة` : "", ptG ? "درجات بعض الفقرات (لم تُكتب على الورقة)" : ""].filter(Boolean);
+      rows.push({lvl:"ok", t:"قُرئ من الورقة مباشرة: " + read.join("، ") + "."});
+      if (est.length) rows.push({lvl:"warn", t:"قُدّر آليًا ولم يُحكم عليه نهائيًا: " + est.join("، ") + ".", d:"راجع هذه الفقرات في «بناء الاختبار» (المستوى والوحدة والدرجة)، فيصبح الحكم عليها نهائيًا."});
+    }
+    // Haladyna, Downing & Rodriguez (2002): the correct option should not stand out as the longest one
+    const mq = its.filter((i) => i.type === "mcq" && Number.isInteger(i.key) && (i.opts || []).length >= 3);
+    const optT = (o) => String(o && (o.t || o.text) || o || "").trim().length;
+    const longKey = mq.filter((i) => { const L = i.opts.map(optT), k = L[i.key], rest = L.filter((_, j) => j !== i.key); return rest.length && k > Math.max(...rest) && k >= 1.5 * (rest.reduce((a, b) => a + b, 0) / rest.length); });
+    if (mq.length >= 5 && longKey.length / mq.length >= 0.4) {
+      const gq = out.groups.find((g) => /جودة/.test(g.t)) || out.groups[out.groups.length - 1];
+      gq.rows.push({lvl:"warn", t:`في ${longKey.length} من ${mq.length} سؤال اختيار من متعدد تكون الإجابة الصحيحة أطول البدائل بوضوح، فيخمّنها الطالب دون معرفة.`, d:"اجعل البدائل متقاربة الطول (معيار هالادينا وزملائه 2002 لكتابة أسئلة الاختيار من متعدد)."});
+      if (out.verdict === "ok") out.verdict = "warn";
+    }
+    out.groups.unshift({t:"أساس الحكم وموضوعيته", rows});
+    if (rows.some((r) => r.lvl === "warn") && out.verdict === "ok") out.verdict = "warn";
+    out.counts = {bad:out.groups.flatMap((g) => g.rows).filter((r) => r.lvl === "bad").length, warn:out.groups.flatMap((g) => g.rows).filter((r) => r.lvl === "warn").length};
+    return out;
+  };
+})();
 </script>
 </body></html>

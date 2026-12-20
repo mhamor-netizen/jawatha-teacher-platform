@@ -1,0 +1,15 @@
+إرسال تقارير منصة المعلم إلى بريد المعلمين (GitHub Pages + Google Apps Script)
+=========================================================================
+1) افتح script.google.com بحساب Gmail الذي سترسل منه (يفضل بريد المدرسة) ← New project.
+2) احذف المحتوى والصق محتوى الملف Code.gs كاملًا ← Save.
+3) Deploy ← New deployment ← النوع Web app:
+   Execute as: Me    |    Who has access: Anyone   ← Deploy ← وافق على الصلاحيات.
+4) انسخ رابط Web app (ينتهي بـ /exec) والصقه في teacher-platform/config.js في السطر:
+   mailScriptUrl: "الرابط هنا"
+5) ارفع config.js إلى GitHub (Commit). تُحدَّث GitHub Pages خلال دقيقة أو دقيقتين.
+6) جرّب: افتح الرابط /exec في المتصفح فيظهر {"ok":true}. ثم أرسل تقريرًا من المنصة.
+
+ملاحظات:
+- الحصة اليومية: نحو 100 مستلم لحساب Gmail العادي، و1500 لحساب Google Workspace (بريد المدرسة).
+- لا يرسل إلا من سجّل الدخول في المنصة وهو في قائمة المعلمين/المشرفين أو المسؤولين.
+- عند تعديل Code.gs لاحقًا: Deploy ← Manage deployments ← Edit ← Version: New version (يبقى الرابط نفسه).

@@ -12,5 +12,7 @@ window.APP_CONFIG = {
   // المسؤول الأساسي: يدير المستخدمين ويرى كل التقارير (لا تُكتب كلمات المرور هنا أبدًا)
   rootAdmins: ["mhamor@jawatha.edu.sa"],
   // رفع الكتب إلى المنصة يحتاج تخزين Firebase (خطة Blaze المدفوعة). اجعلها true بعد تفعيله.
-  useStorage: false
+  useStorage: false,
+  // رابط خدمة إرسال التقارير بالبريد (Google Apps Script ← Deploy ← Web app). الصقه بين علامتي التنصيص.
+  mailScriptUrl: "https://script.google.com/macros/s/AKfycbyY1K7lARgST-do1BLsZ4ZcV3YpebSdmL5RP3q7xHqMzJVVTYT3pP9BcULthe2uI2Myog/exec"
 };
