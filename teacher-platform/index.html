@@ -3297,6 +3297,18 @@ const JAW_SPECS = [{"id": "jw-math-4", "school": true, "curr": "سعودي", "su
 const INTL_SPECS = [{"id": "jw-en-intl", "school": true, "curr": "دولي", "subj": "اللغة الإنجليزية", "alias": "English", "g": [4, 5, 6, 7, 8, 9, 10, 11, 12], "title": "International Tests Evaluation Log 1448 (Grades 4–12)", "src": "4-12 International Tests Evaluation Log – 1448", "totals": [40], "units": [["Word Study / Concept Vocabulary – المفردات", 10], ["Reading Comprehension – الفهم القرائي", 9], ["Conventions / Grammar Usage – القواعد", 14], ["Writing – الكتابة", 7]], "lv": {"k": 1, "a": 1, "r": 1}, "lvFree": true, "nItemsRange": [35, 40], "notes": ["Sections and skills are categorized as earlier mandated; criteria are mandatory requirements.", "تُبنى المستويات المعرفية متدرجة (Recalling – Understanding – Applying – Analyzing – Evaluating – Creating) دون نسب مسبقة لكل مستوى؛ تتحقق النسب عند تطبيق جدول المواصفات."]}].map((s) => normSpec(s));
 const SA_EXTRA = {"sa-sec-0": {"qMarks": [11.0, 11.0, 11.0, 7.0], "nItems": 30, "nQ": 4}, "sa-sec-1": {"qMarks": [5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0], "nItems": 30, "nQ": 8}, "sa-sec-2": {"qMarks": [14.0, 13.0, 13.0], "nItems": 30, "nQ": 3}, "sa-sec-3": {"qMarks": [22.0, 18.0], "nItems": 30, "nQ": 2}, "sa-sec-4": {"qMarks": [20.0, 20.0], "nItems": 30, "nQ": 2}, "sa-sec-5": {"qMarks": [16.0, 24.0], "nItems": 30, "nQ": 2}, "sa-mid-0": {"qMarks": [16.0, 6.0, 7.0, 2.0, 6.0, 3.0], "nItems": 30, "nQ": 6}, "sa-mid-1": {"qMarks": [10.0, 6.0, 10.0, 2.0, 7.0, 5.0], "nItems": 30, "nQ": 6}, "sa-mid-2": {"qMarks": [9.0, 8.0, 8.0, 6.0, 5.0, 4.0], "nItems": 30, "nQ": 6}, "sa-lughati-4": {"qMarks": [8.0, 8.0, 16.0, 8.0], "nItems": 30, "nQ": 4}, "sa-lughati-5": {"qMarks": [10.0, 2.0, 10.0, 10.0, 8.0], "nItems": 30, "nQ": 5}, "sa-lughati-6": {"qMarks": [10.0, 6.0, 10.0, 10.0, 4.0], "nItems": 30, "nQ": 5}};
 ALL_SPECS.push(...JAW_SPECS.map((s) => normSpec(s)));
+// الكفايات اللغوية 6 (الدراسات البلاغية والنقدية) – جدول مواصفات قسم اللغة العربية بإدارة الإشراف التربوي بالأحساء 1445هـ، تفصيلي للوحدات
+const K6_SPECS = [
+ {id:"sa-k6-u1", curr:"سعودي", subj:"اللغة العربية", alias:"الكفايات اللغوية 6", g:[11, 12], title:"جدول مواصفات الكفايات اللغوية 6 (الدراسات البلاغية والنقدية) – الوحدة الأولى: دراسات بلاغية",
+  src:"جدول المواصفات لمادة الكفايات اللغوية 6 – إدارة الإشراف التربوي بالأحساء، قسم اللغة العربية – الفصل الأول 1445هـ", totals:[40], nItems:30, periods:28,
+  units:[["تمهيد وتعريف", 6], ["من مباحث علم المعاني", 14], ["من مباحث علم البيان", 6], ["من مباحث علم البديع", 14]], lv:{k:16, a:16, r:8},
+  notes:["عدد الفقرات لكل مكوّن في الجدول الرسمي: 4 • 11 • 4 • 11 (المجموع 30).", "توزيع المستويات في جدول 1445هـ: معرفة 10 • تطبيق 20 • استدلال 10؛ وتعتمد المدرسة 16/16/8 وفق الدليل الشامل، فإن اعتمد القسم توزيع الجدول الرسمي يُعدَّل هنا.", "الصف: يُدرَّس في المرحلة الثانوية (مسارات)؛ تحقق من الصف المعتمد."]},
+ {id:"sa-k6-u2", curr:"سعودي", subj:"اللغة العربية", alias:"الكفايات اللغوية 6", g:[11, 12], title:"جدول مواصفات الكفايات اللغوية 6 (الدراسات البلاغية والنقدية) – الوحدة الثانية: دراسات نقدية",
+  src:"جدول المواصفات لمادة الكفايات اللغوية 6 – إدارة الإشراف التربوي بالأحساء، قسم اللغة العربية – الفصل الأول 1445هـ", totals:[40], nItems:30, periods:20,
+  units:[["النقد الأدبي", 4], ["تاريخ النقد الأدبي", 6], ["نقد الشعر", 6], ["نماذج من النقد التطبيقي للشعر", 10], ["نقد النثر (القصة)", 8], ["نماذج من النقد التطبيقي للقصة", 6]], lv:{k:16, a:16, r:8},
+  notes:["عدد الفقرات لكل مكوّن في الجدول الرسمي: 3 • 5 • 5 • 7 • 5 • 5 (المجموع 30).", "توزيع المستويات في جدول 1445هـ: معرفة 12 • تطبيق 16 • استدلال 12؛ وتعتمد المدرسة 16/16/8 وفق الدليل الشامل، فإن اعتمد القسم توزيع الجدول الرسمي يُعدَّل هنا.", "الصف: يُدرَّس في المرحلة الثانوية (مسارات)؛ تحقق من الصف المعتمد."]}];
+ALL_SPECS.push(...K6_SPECS.map(normSpec));
+
 for (const s of ALL_SPECS) { const x = SA_EXTRA[s.id]; if (x) { if (!s.qMarks) s.qMarks = x.qMarks; if (!s.nQ) s.nQ = x.nQ; if (!s.nItems) s.nItems = x.nItems; } }
 // Arabic 4–12: the department's four-question model (40 marks • 30 items • 40/40/20), 1448
 const AR4 = {"sa-lughati-4": {"qMarks": [8, 8, 16, 8], "nQ": 4, "nItems": 30, "blue": [[{"t": "obj", "n": 2, "p": 1.5}, {"t": "any", "n": 2, "p": 1.5}, {"t": "essay", "n": 1, "p": 2}], [{"t": "obj", "n": 3, "p": 1}, {"t": "any", "n": 2, "p": 1.5}, {"t": "essay", "n": 1, "p": 2}], [{"t": "obj", "n": 7, "p": 1}, {"t": "any", "n": 4, "p": 1.5}, {"t": "essay", "n": 2, "p": 1.5}], [{"t": "obj", "n": 3, "p": 1}, {"t": "essay", "n": 2, "p": 2}, {"t": "essay", "n": 1, "p": 1}]], "qTitles": ["الأول: الفهم القرائي", "الثاني: الظاهرة الإملائية", "الثالث: الوظيفة النحوية", "الرابع: الرسم الكتابي"]}, "sa-lughati-5": {"qMarks": [10, 10, 10, 10], "nQ": 4, "nItems": 30, "blue": [[{"t": "obj", "n": 4, "p": 1}, {"t": "any", "n": 2, "p": 2}, {"t": "essay", "n": 1, "p": 2}], [{"t": "obj", "n": 4, "p": 1}, {"t": "any", "n": 2, "p": 2}, {"t": "essay", "n": 1, "p": 2}], [{"t": "obj", "n": 4, "p": 1}, {"t": "any", "n": 2, "p": 2}, {"t": "essay", "n": 1, "p": 2}], [{"t": "obj", "n": 1, "p": 1}, {"t": "obj", "n": 1, "p": 1}, {"t": "obj", "n": 3, "p": 1}, {"t": "essay", "n": 3, "p": 1}, {"t": "essay", "n": 1, "p": 2}]], "qTitles": ["الأول: الفهم القرائي", "الثاني: الظاهرة الإملائية", "الثالث: الوظيفة النحوية", "الرابع: الصنف اللغوي والرسم الكتابي"]}, "sa-lughati-6": {"qMarks": [10, 10, 10, 10], "nQ": 4, "nItems": 30, "blue": [[{"t": "obj", "n": 4, "p": 1}, {"t": "any", "n": 2, "p": 2}, {"t": "essay", "n": 1, "p": 2}], [{"t": "obj", "n": 4, "p": 1}, {"t": "any", "n": 2, "p": 2}, {"t": "essay", "n": 1, "p": 2}], [{"t": "obj", "n": 4, "p": 1}, {"t": "any", "n": 2, "p": 2}, {"t": "essay", "n": 1, "p": 2}], [{"t": "obj", "n": 2, "p": 1}, {"t": "obj", "n": 2, "p": 1.5}, {"t": "essay", "n": 1, "p": 1}, {"t": "obj", "n": 2, "p": 1}, {"t": "essay", "n": 1, "p": 1}, {"t": "essay", "n": 1, "p": 1}]], "qTitles": ["الأول: الفهم القرائي", "الثاني: الظاهرة الإملائية", "الثالث: الوظيفة النحوية", "الرابع: الصنف اللغوي والرسم الكتابي"]}, "sa-mid-0": {"qMarks": [16, 8, 7, 9], "nQ": 4, "nItems": 30, "blue": [[{"t": "obj", "n": 7, "p": 1}, {"t": "any", "n": 3, "p": 2}, {"t": "essay", "n": 1, "p": 3}], [{"t": "obj", "n": 2, "p": 1}, {"t": "any", "n": 2, "p": 1.5}, {"t": "essay", "n": 1, "p": 1}, {"t": "obj", "n": 1, "p": 1}, {"t": "essay", "n": 1, "p": 1}], [{"t": "obj", "n": 2, "p": 1.5}, {"t": "any", "n": 2, "p": 1.5}, {"t": "essay", "n": 1, "p": 1}], [{"t": "obj", "n": 2, "p": 1}, {"t": "obj", "n": 1, "p": 2}, {"t": "essay", "n": 1, "p": 2}, {"t": "obj", "n": 1, "p": 1}, {"t": "any", "n": 1, "p": 1}, {"t": "essay", "n": 1, "p": 1}]], "qTitles": ["الأول: الفهم القرائي", "الثاني: الرسم الإملائي والرسم الكتابي", "الثالث: الوظيفة النحوية", "الرابع: الصنف اللغوي والأسلوب اللغوي"]}, "sa-mid-1": {"qMarks": [10, 8, 10, 12], "nQ": 4, "nItems": 30, "blue": [[{"t": "obj", "n": 4, "p": 1}, {"t": "any", "n": 2, "p": 2}, {"t": "essay", "n": 1, "p": 2}], [{"t": "obj", "n": 2, "p": 1}, {"t": "any", "n": 1, "p": 2}, {"t": "essay", "n": 1, "p": 2}, {"t": "obj", "n": 1, "p": 1}, {"t": "essay", "n": 1, "p": 1}], [{"t": "obj", "n": 4, "p": 1}, {"t": "any", "n": 2, "p": 2}, {"t": "essay", "n": 1, "p": 2}], [{"t": "obj", "n": 3, "p": 1}, {"t": "obj", "n": 2, "p": 1.5}, {"t": "essay", "n": 1, "p": 1}, {"t": "obj", "n": 2, "p": 1}, {"t": "any", "n": 1, "p": 2}, {"t": "essay", "n": 1, "p": 1}]], "qTitles": ["الأول: الفهم القرائي", "الثاني: الرسم الإملائي والرسم الكتابي", "الثالث: الوظيفة النحوية", "الرابع: الصنف اللغوي والأسلوب اللغوي"]}, "sa-mid-2": {"qMarks": [9, 12, 8, 11], "nQ": 4, "nItems": 30, "blue": [[{"t": "obj", "n": 2, "p": 2}, {"t": "any", "n": 2, "p": 1.5}, {"t": "essay", "n": 1, "p": 2}], [{"t": "obj", "n": 3, "p": 1}, {"t": "any", "n": 2, "p": 1.5}, {"t": "essay", "n": 1, "p": 2}, {"t": "obj", "n": 2, "p": 1}, {"t": "essay", "n": 1, "p": 1}, {"t": "essay", "n": 1, "p": 1}], [{"t": "obj", "n": 3, "p": 1}, {"t": "any", "n": 2, "p": 2}, {"t": "essay", "n": 1, "p": 1}], [{"t": "obj", "n": 2, "p": 1}, {"t": "obj", "n": 1, "p": 2}, {"t": "essay", "n": 1, "p": 1}, {"t": "obj", "n": 2, "p": 1}, {"t": "any", "n": 2, "p": 1.5}, {"t": "essay", "n": 1, "p": 1}]], "qTitles": ["الأول: الفهم القرائي", "الثاني: الرسم الإملائي والرسم الكتابي", "الثالث: الوظيفة النحوية", "الرابع: الصنف اللغوي والأسلوب اللغوي"]}, "sa-sec-0": {"qMarks": [11, 11, 11, 7], "nQ": 4, "nItems": 30, "blue": [[{"t": "obj", "n": 5, "p": 1}, {"t": "any", "n": 2, "p": 2}, {"t": "essay", "n": 1, "p": 2}], [{"t": "obj", "n": 4, "p": 1}, {"t": "any", "n": 2, "p": 2.5}, {"t": "essay", "n": 1, "p": 2}], [{"t": "obj", "n": 4, "p": 1}, {"t": "any", "n": 2, "p": 2}, {"t": "essay", "n": 2, "p": 1.5}], [{"t": "obj", "n": 3, "p": 1}, {"t": "essay", "n": 2, "p": 1.5}, {"t": "essay", "n": 2, "p": 0.5}]], "qTitles": ["الأول: الكفاية النحوية", "الثاني: الكفاية الإملائية", "الثالث: الكفاية القرائية", "الرابع: الكفاية الكتابية"]}};
@@ -3495,7 +3507,7 @@ function specsPanel() {
       : h("div", {class:"empty"}, "لا توجد جداول مستوردة بعد."),
     h("div", {class:"row"}, h("button", {class:"btn", type:"button", onclick:() => specImportDialog()}, "📥 استيراد جدول مواصفات (PDF / Word / Excel / صورة)"), h("button", {class:"btn ghost", type:"button", onclick:closeModal}, "إغلاق"))]);
 }
-function specsFor(ex) { const g = gradeInfo(ex.meta), f = SUBJ_FAM(ex.meta.subject || ""); return g ? ALL_SPECS.filter((s) => s.subj === f && s.g === g.n) : []; }
+function specsFor(ex) { const g = gradeInfo(ex.meta), f = SUBJ_FAM(ex.meta.subject || ""); return g ? ALL_SPECS.filter((s) => s.subj === f && (Array.isArray(s.g) ? s.g.includes(g.n) : s.g === g.n)) : []; }
 function pickSpec(ex) {
   if (ex.refId === "none") return null;
   const L = specsFor(ex); if (!L.length) return null;
@@ -4921,6 +4933,12 @@ const JAW_RULES = [
     return out;
   };
 })();
+
+// reference library the department shares (opens in Google Drive; the platform's built-in specs are drawn from them)
+const REF_LINKS = {"عام":[
+  ["جدول المواصفات لمادة لغتي الجميلة – المرحلة الابتدائية (4–6) – الفصل الأول 1445هـ", "https://drive.google.com/file/d/1OP2eGw1tBzYeDuAfy_mhgWnyJMnF0n_X/view", "إدارة الإشراف التربوي بالأحساء – قسم اللغة العربية؛ مكوّنات الوحدة الأولى والمستويات لكل مكوّن"],
+  ["جداول مواصفات الكفايات اللغوية – المرحلة الثانوية 1445هـ (1-1، 2-1، 6)", "https://drive.google.com/drive/folders/1DzalBZeX-ogumq9KkGqffKr2YHY5_YrN", "تفصيلية للوحدات: عدد الحصص والفقرات والدرجات لكل مكوّن ومستوى"],
+  ["مجلد إشراف الأحساء – جداول مواصفات العلوم والرياضيات والإنجليزي والصفوف الأولية", "https://drive.google.com/drive/folders/1-hrm5GVE_-ClBAchqeIIXR1vGWNUd6E8", "مصدر جداول العلوم 4–12 المحمّلة في المنصة"]]};
 function secProfile(sec) {
   const curr = sec === "مصري" ? "مصري" : sec === "دولي" ? "دولي" : "سعودي"; const SN = {"عام":"القسم العام", "دولي":"القسم الدولي", "مصري":"المسار المصري"}[sec] || secName(sec);
   const by = {};
@@ -4935,7 +4953,9 @@ function secProfile(sec) {
       h("button", {class:"btn gold", type:"button", style:"margin-inline-start:auto;font-size:16px", onclick:go}, "⬆ ارفع اختبارًا ليُحكم عليه (PDF / Word / صور)")),
     h("p", {class:"muted small", style:"margin:0"}, "ارفع ورقة الاختبار كما وصلتك؛ تتعرف المنصة على المادة والصف، وتطابقها مع المرجع المناسب أدناه، ثم تصدر الحكم (مطابق / مطابق بملاحظات / غير مطابق) والفجوات، وتقريرًا PDF ترسله للمعلم ليعدّل الاختبار."),
     h("details", {}, h("summary", {style:"cursor:pointer;font-weight:700"}, "المراجع المحمّلة في هذا البروفايل (عدد المواد: " + rows.length + ")"), h("ul", {class:"small"}, ...rows)),
-    h("details", {}, h("summary", {style:"cursor:pointer;font-weight:700"}, "ضوابط مدارس جواثا الأهلية المطبّقة في الحكم"), h("ol", {class:"small"}, ...JAW_RULES.map((t) => h("li", {}, t)))));
+    h("details", {}, h("summary", {style:"cursor:pointer;font-weight:700"}, "ضوابط مدارس جواثا الأهلية المطبّقة في الحكم"), h("ol", {class:"small"}, ...JAW_RULES.map((t) => h("li", {}, t)))),
+    (REF_LINKS[sec] || []).length ? h("details", {}, h("summary", {style:"cursor:pointer;font-weight:700"}, "📚 مراجع المواصفات للاطلاع واختيار موضوعات الاختبار (" + REF_LINKS[sec].length + ")"),
+      h("ul", {class:"small"}, ...REF_LINKS[sec].map(([t, u, d]) => h("li", {}, h("a", {href:u, target:"_blank", rel:"noopener"}, t), d ? h("span", {class:"muted"}, " — " + d) : null)))) : null);
 }
 
 
@@ -5142,6 +5162,89 @@ function guideRows(ex, J) {
     const all = out.groups.flatMap((g) => g.rows);
     if (out.verdict === "ok" && all.some((r) => r.lvl === "warn")) out.verdict = "warn";
     out.counts = {bad:all.filter((r) => r.lvl === "bad").length, warn:all.filter((r) => r.lvl === "warn").length};
+    return out;
+  };
+})();
+
+// ================= التدقيق اللغوي =================
+// 1) rules: frequent definite errors only (no style preferences), skipping the text a «صوّب الخطأ» question asks students to correct
+const LANG_FIX = [["الى", "إلى"], ["انشاء الله", "إن شاء الله"], ["إنشاء الله", "إن شاء الله"], ["انشالله", "إن شاء الله"], ["لاكن", "لكن"], ["هاذا", "هذا"], ["هاذه", "هذه"], ["هاذان", "هذان"], ["ذالك", "ذلك"], ["لاكنه", "لكنه"],
+  ["شيئ", "شيء"], ["إسم", "اسم"], ["إمرأة", "امرأة"], ["إمرأه", "امرأة"], ["إبن", "ابن"], ["إبنة", "ابنة"], ["إثنان", "اثنان"], ["إثنين", "اثنين"], ["إثنا", "اثنا"], ["إثنتان", "اثنتان"], ["إثنتي", "اثنتي"], ["إثني", "اثني"],
+  ["مسؤل", "مسؤول"], ["إنشاءالله", "إن شاء الله"], ["الذى", "الذي"], ["التى", "التي"], ["فى", "في"], ["علي الله", "على الله"]];
+const WASL_OK = /^إ(?:نتاج|فتاء|متاع|نترنت|نتر|ستبرق|ستاتيك)/;
+function langRuleRows(ex) {
+  const its = ex.items || [], out = [];
+  its.forEach((it, i) => {
+    const asksFix = /صو[ّ]?ب|صح[ّ]?ح|الخطأ|خطأ|اكتشف/.test(String(it.text || ""));
+    const parts = [String(it.text || ""), ...(it.opts || []).map((o) => String(o && (o.t || o.text) || o || ""))];
+    parts.forEach((raw0, pi) => {
+      let t = raw0; if (asksFix) { if (!pi) return; t = t.replace(/«[^»]*»|"[^"]*"|“[^”]*”/g, " "); }
+      const words = t.split(/[\s،,؛;:.؟?!()«»"]+/).filter(Boolean);
+      const where = (pi ? "البديل " + "أبجده"[pi - 1] + " في " : "") + "الفقرة " + (i + 1);
+      // initial hamza on a وصل verb / masdar (إستمع، إنتهى، إجتهاد، إختبار…)
+      for (const w of words) { const b = w.replace(/^[وفبكل]/, ""); if (/^إ(?:ست|نت|جت|خت|حت|عت|فت|قت|كت|بت|شت|لت|رت|مت|صط|ضط|زد)/.test(b) && b.length >= 4 && !WASL_OK.test(b))
+        out.push({lvl:"warn", t:`${where}: «${w}» ← «${w.replace(/^([وفبكل]?)إ/, "$1ا")}» (همزة وصل لا تُكتب عليها همزة).`}); }
+      for (const [bad, good] of LANG_FIX) { const re = new RegExp("(^|[\\s«(\"])" + bad.replace(/ /g, "\\s+") + "(?=$|[\\s،,.؛:؟?!)»\"])"); if (re.test(t)) out.push({lvl:"warn", t:`${where}: «${bad}» ← «${good}».`}); }
+      const dup = t.match(/(^|\s)([\u0621-\u064Aa-zA-Z]{2,})\s+\2(?=\s|$)/); if (dup && !/^(جدا|رويدا|شيئا|قليلا|كثيرا)$/.test(dup[2])) out.push({lvl:"warn", t:`${where}: كلمة مكررة «${dup[2]} ${dup[2]}».`});
+      if (!(ex.imp && ex.imp.fmt && ex.imp.fmt.kind === "pdf")) {
+        if ((t.match(/\(/g) || []).length !== (t.match(/\)/g) || []).length || (t.match(/«/g) || []).length !== (t.match(/»/g) || []).length) out.push({lvl:"warn", t:`${where}: قوس أو علامة تنصيص غير مغلقة.`});
+        if (/[\u0621-\u064A]\s+[،؛؟]/.test(t)) out.push({lvl:"warn", t:`${where}: مسافة قبل علامة الترقيم.`});
+      }
+    });
+  });
+  return out;
+}
+// 2) AI proofreading (claude.ai link): every item and option, standard Arabic/English, definite errors only
+function langPrompt(ex) {
+  const its = ex.items || [];
+  const lines = its.map((it, i) => `${i + 1}) ${String(it.text || "").replace(/\s+/g, " ").trim()}` + ((it.opts || []).length ? "\n   " + it.opts.map((o, j) => "أبجده"[j] + ") " + String(o && (o.t || o.text) || o || "")).join("   ") : "")).join("\n");
+  return `أنت مدقق لغوي خبير في اختبارات المدارس السعودية. أمامك فقرات اختبار ${ex.meta.subject || ""} ${ex.meta.grade ? "– " + ex.meta.grade : ""} (اللغة: ${/english|إنجليز|انجليز/i.test(ex.meta.subject || "") ? "الإنجليزية" : "العربية الفصحى"}).
+دقّق كل فقرة وكل بديل في: الإملاء (الهمزات، التاء المربوطة والهاء، الألف اللينة، الوصل والفصل)، النحو والصرف، علامات الترقيم، الضبط بالشكل حيث يلتبس المعنى، وضوح الصياغة (ما يحتمل أكثر من معنى أو يوحي بالإجابة)، والسلامة العلمية للمعلومة.
+قواعد صارمة للموضوعية:
+- أبلغ فقط عن خطأ مؤكد وفق قواعد الفصحى المعتمدة؛ لا تقترح تحسينات أسلوبية ولا تفضيلات، ولا تعدّ الأوجه الجائزة أخطاء.
+- النص مستخرج آليًا من PDF وقد تظهر فيه تشوهات استخراج (حروف مقلوبة مثل «يف» بدل «في» و«إىل» بدل «إلى»، أو «ال» بدل «لا» داخل الكلمة، أو تشكيل منزاح). هذه ليست أخطاء المعلم: تجاهلها تمامًا.
+- في أسئلة «صوّب الخطأ / صحح» الخطأ المقصود جزء من السؤال: لا تبلغ عنه.
+- "sev": "يغير الإجابة" إن جعل الخطأ الإجابة الصحيحة ملتبسة أو أكثر من واحدة أو خاطئة؛ "يغير المعنى" إن أخلّ بالمعنى؛ وإلا "شكلي".
+الفقرات:
+${lines.slice(0, 24000)}
+الإخراج: مصفوفة JSON فقط: [{"n":رقم الفقرة,"part":"نص السؤال" أو "البديل ب","wrong":"الكلمة أو العبارة الخاطئة كما وردت","right":"الصواب","type":"إملاء|نحو|ترقيم|ضبط|صياغة|علمي","why":"سبب مختصر","sev":"شكلي|يغير المعنى|يغير الإجابة"}]
+إن لم توجد أخطاء مؤكدة فأرجع [].`;
+}
+async function runLangAI(ex, btn) {
+  if (btn) { btn.disabled = true; btn.textContent = "جارٍ التدقيق اللغوي…"; }
+  try {
+    let r = await aiJSON(langPrompt(ex), []);
+    if (!Array.isArray(r)) r = (r && (r.items || r.errors)) || [];
+    ex.lang = {at:Date.now(), list:r.filter((x) => x && x.wrong && x.right && String(x.wrong).trim() !== String(x.right).trim()).slice(0, 80)};
+    S.exams[ex.id] = ex; try { await store.save(ex); } catch (e) {}
+    toast(ex.lang.list.length ? "اكتمل التدقيق اللغوي: " + ex.lang.list.length + " ملاحظة" : "اكتمل التدقيق اللغوي: لم تُرصد أخطاء مؤكدة");
+    render();
+  } catch (x) { if (btn) { btn.disabled = false; btn.textContent = "🔍 تدقيق لغوي شامل"; } toast(x && x.code === "unavailable" ? "التدقيق بالذكاء الاصطناعي متاح في نسخة المنصة على claude.ai" : (typeof aiErr === "function" ? aiErr(x) : "تعذّر التدقيق اللغوي")); }
+}
+(function () {
+  const _jl = judgeExam;
+  judgeExam = function (ex) {
+    const out = _jl(ex); if (!out || out.verdict === "none" || !out.groups) return out;
+    let rows = []; try { rows = langRuleRows(ex); } catch (e) {}
+    const seen = new Set(), ai = (ex.lang && ex.lang.list) || [];
+    const aiRows = ai.map((x) => ({lvl:x.sev === "يغير الإجابة" ? "bad" : "warn", t:`الفقرة ${x.n}${x.part && !/السؤال/.test(x.part) ? " (" + x.part + ")" : ""}: «${x.wrong}» ← «${x.right}» — ${x.type || ""}${x.why ? ": " + x.why : ""}${x.sev && x.sev !== "شكلي" ? " [" + x.sev + "]" : ""}.`}));
+    const all = [...aiRows, ...rows].filter((r) => { const k = r.t.replace(/ — .*$/, ""); if (seen.has(k)) return false; seen.add(k); return true; });
+    const head = ex.lang ? `دقّق الذكاء الاصطناعي الفقرات والبدائل (${new Date(ex.lang.at).toLocaleDateString("ar-SA")}): ${ai.length ? ai.length + " ملاحظة" : "لا أخطاء مؤكدة"}.` : "تدقيق آلي بالقواعد للأخطاء الشائعة فقط؛ التدقيق الشامل (النحو والصياغة والسلامة العلمية) من زر «🔍 تدقيق لغوي شامل» في صفحة الحكم بنسخة claude.ai.";
+    out.groups.push({t:"التدقيق اللغوي", rows:[{lvl:"ok", t:head, d:ex.lang ? null : "البند 6 من بطاقة المراجعة الأكاديمية: سلامة الأسئلة لغويًا وعلميًا."}, ...all.slice(0, 60), ...(all.length ? [] : [{lvl:"ok", t:"لم تُرصد أخطاء لغوية" + (ex.lang ? "." : " شائعة بالقواعد الآلية.")}])]});
+    if (aiRows.some((r) => r.lvl === "bad")) out.verdict = "bad"; else if (all.length && out.verdict === "ok") out.verdict = "warn";
+    const A = out.groups.flatMap((g) => g.rows); out.counts = {bad:A.filter((r) => r.lvl === "bad").length, warn:A.filter((r) => r.lvl === "warn").length, ok:A.filter((r) => r.lvl === "ok").length};
+    return out;
+  };
+  const _vj = vJudge;
+  vJudge = function (ex) {
+    const out = _vj(ex); if (!(ex.items || []).length) return out;
+    const btn = h("button", {class:"btn", type:"button", onclick:(e) => runLangAI(ex, e.currentTarget)}, ex.lang ? "🔁 إعادة التدقيق اللغوي الشامل" : "🔍 تدقيق لغوي شامل");
+    const n = ex.lang ? ex.lang.list.length : null;
+    const card = h("div", {class:"card stack", style:"gap:8px"}, h("h2", {style:"margin:0"}, "📝 التدقيق اللغوي"),
+      h("p", {class:"small muted", style:"margin:0"}, ex.lang ? `آخر تدقيق شامل: ${n ? n + " ملاحظة تظهر في قسم «التدقيق اللغوي» أدناه وفي تقرير المعلم" : "لم تُرصد أخطاء مؤكدة"}.` : "يفحص الإملاء والنحو والترقيم والضبط ووضوح الصياغة والسلامة العلمية لكل فقرة وبديل، ويُظهر الخطأ والصواب والسبب. لا يجعل الاختبار «غير مطابق» إلا إذا غيّر الخطأ الإجابة الصحيحة."),
+      S.fb && !(CFG && CFG.aiProxy) ? h("p", {class:"small", style:"margin:0"}, "التدقيق الشامل بالذكاء الاصطناعي متاح في نسخة المنصة على claude.ai؛ هنا يعمل التدقيق الآلي للأخطاء الشائعة.") : h("div", {class:"row"}, btn));
+    const vi = out.findIndex((x) => x && x.classList && x.classList.contains("verdict"));
+    out.splice(vi >= 0 ? vi + 1 : out.length, 0, card);
     return out;
   };
 })();
