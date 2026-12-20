@@ -3875,7 +3875,7 @@ async function pdfText(pdf) {
   const lines = [];
   for (let n = 1; n <= pdf.numPages; n++) { const pg = await pdf.getPage(n); const tc = await pg.getTextContent(); let y = null, cur = [];
     for (const it of tc.items) { if (!it.transform) continue; const yy = Math.round(it.transform[5]); if (y != null && Math.abs(yy - y) > 3) { lines.push(cur); cur = []; } y = yy;
-      cur.push({s:it.str || "", x:it.transform[4], w:it.width || 0, fs:Math.hypot(it.transform[0], it.transform[1]) || it.height || 10}); }
+      cur.push({s:it.str || "", x:it.transform[4], w:it.width || 0, fs:Math.hypot(it.transform[0], it.transform[1]) || it.height || 10}); if ((it.str || "").replace(/\s/g, "").length > 3) PDF_FS.push(Math.round(Math.hypot(it.transform[0], it.transform[1]))); }
     lines.push(cur); }
   const join = (L) => { let line = "", pv = null; for (const it of L) { if (pv && line && !/\s$/.test(line) && !/^\s/.test(it.s)) { const gap = Math.min(Math.abs(it.x - (pv.x + pv.w)), Math.abs(pv.x - (it.x + it.w))); if (gap > it.fs * 0.18) line += " "; } line += it.s; pv = it; } return line; };
   const logical = fixPdfAr(lines.map(join).join("\n").normalize("NFKC"));
@@ -3937,6 +3937,7 @@ async function docLegacyText(f) {
 // read every file into "parts": page images (pdf/photos) and text chunks
 async function collectParts(files, useAI, say) {
   const parts = [], notes = []; let text = "";
+  S.lastFmt = null; PDF_FS.length = 0;
   for (const f of files) {
     const k = fileKind(f); say("قراءة " + f.name + "…");
     if (k === "pdf") { const lib = await loadPdfJs(); const pdf = await lib.getDocument({data:await f.arrayBuffer()}).promise;
@@ -3944,11 +3945,14 @@ async function collectParts(files, useAI, say) {
       else { const ocrN = [], pages = [];
         for (let n = 1; n <= pdf.numPages; n++) { say(`قراءة ${f.name}: الصفحة ${n} من ${pdf.numPages}…`); const t = await pdfText({numPages:1, getPage:() => pdf.getPage(n)}); pages[n] = t; if (!pageTextOK(t)) ocrN.push(n); }
         if (ocrN.length) { const done = await ocrPdfPages(pdf, ocrN, f.name, say, notes); for (const n of ocrN) if (done[n] && (pageTextOK(done[n]) || done[n].length > (pages[n] || "").length)) pages[n] = done[n]; }
-        text += pages.filter(Boolean).join("\n") + "\n"; } }
+        text += pages.filter(Boolean).join("\n") + "\n";
+        try { const vp = (await pdf.getPage(1)).getViewport({scale:1}), w = Math.min(vp.width, vp.height), hh = Math.max(vp.width, vp.height);
+          const fsArr = PDF_FS.splice(0).sort((a, b) => a - b), med = fsArr.length ? fsArr[Math.floor(fsArr.length / 2)] : null;
+          S.lastFmt = {kind:"pdf", a4:Math.abs(w - 595) < 12 && Math.abs(hh - 842) < 12, size:med, pages:pages.map((t, n) => t == null ? null : {n, follow:/يتبع|Continued|P\.?T\.?O/i.test(t), end:/انتهت\s*(?:ال)?(?:أ|ا)سئلة|End of Questions/i.test(fixPdfAr(t)), cover:/رقم الجلوس|اسم الطالب/.test(fixPdfAr(t)) && !/(?:^|\n)\s*\d{1,2}\s*[.)]\s/.test(t)}).filter(Boolean)}; } catch (e) {} } }
     else if (k === "img") { if (useAI) parts.push({file:f, name:f.name}); else { const t = await ocrImageFile(f, say, notes); if (t) text += t + "\n"; } }
     else if (k === "heic") notes.push(f.name + ": صيغة HEIC (صور آيفون) لا يقرؤها المتصفح — أرسلها JPG أو PDF.");
     else if (k === "doc") { const t = await docLegacyText(f); if (t.replace(/\s/g, "").length > 40) { text += t + "\n"; notes.push(f.name + ": صيغة Word القديمة (.doc) قُرئت نصيًا؛ قد تُفقد بعض الجداول والتنسيقات."); } else notes.push(f.name + ": تعذّرت قراءة صيغة Word القديمة (.doc) — احفظها بصيغة .docx أو PDF."); }
-    else if (k === "docx") text += (await docxText(f)) + "\n";
+    else if (k === "docx") { text += (await docxText(f)) + "\n"; S.lastFmt = await docxFmt(f); }
     else if (k === "xls") text += (await xlsText(f)) + "\n";
     else if (k === "pptx") text += (await pptxText(f)) + "\n";
     else text += (await f.text()) + "\n";
@@ -4047,7 +4051,7 @@ async function runExamCheck(o) {
     const useAI = o.useAI ? !!(S.aiMode || (S.aiMode = await aiMode())) : false;
     if (o.useAI && !useAI) toast("الذكاء الاصطناعي غير متاح هنا؛ تُقرأ الملفات النصية ذاتيًا");
     S.ocrLang = o.section === "دولي" || /انجليز|english/i.test(o.subject || "") ? "eng" : "ara"; S.ocrFailed = false;
-    let {parts, text, notes} = await collectParts(o.files, useAI, say);
+    let {parts, text, notes} = await collectParts(o.files, useAI, say); const examFmt = S.lastFmt;
     // last resort: a scan the built-in OCR could not run on → try the AI reader if it is available here
     if (!useAI && !text.trim() && S.ocrFailed) { const m = S.aiMode || (S.aiMode = await aiMode()); if (m) { say("القراءة الضوئية غير متاحة هنا؛ تُقرأ الصفحات بالذكاء الاصطناعي…", 10); const r2 = await collectParts(o.files, true, say); if (r2.parts.length) { o.useAI = true; return runExamCheck(o); } } }
     if (useAI ? !parts.length : !text.trim()) { closeModal(); modal([h("h2", {}, "تعذّرت قراءة الملف"), !useAI ? h("p", {class:"small"}, "الملف صور أو ممسوح ضوئيًا ولا يحتوي نصًا. اطلب من المعلم نسخة Word أو PDF مصدَّرة من Word، أو فعّل خيار «استعن بالذكاء الاصطناعي» في نافذة الفحص.") : null, h("ul", {}, ...(notes.length ? notes : ["لم يُعثر على نص في الملف."]).map((t) => h("li", {}, t))), h("button", {class:"btn", type:"button", onclick:closeModal}, "حسنًا")]); return; }
@@ -4133,7 +4137,7 @@ async function runExamCheck(o) {
     if (!ex.meta.total) ex.meta.total = Math.round(ex.items.reduce((a, i) => a + i.pts, 0) * 100) / 100;
     ex.units = ex.units.filter((u) => ex.items.some((i) => i.unit === u.id) || u.sessions);
     const stdShown = raw.some((q) => q.std) && !ctx.stds.length;
-    ex.imp = {ptsHow, noUnits:!useAI && raw.filter((q) => Number.isInteger(q.u)).length < raw.length * 0.6, files:o.files.map((f) => f.name), at:Date.now(), engine:useAI ? "ai" : "rule", hdr:H, ptsShown:ptsKnown === raw.length && (!ptsDerived || !useAI), ptsAny:ptsKnown > 0, ptsDerived, notes, refNote, stdAuto:!!ctx.stds.length && !stdShown, by:S.name || ""};
+    ex.imp = {raw:String(text || "").slice(0, 60000), fmt:examFmt || null, ptsHow, noUnits:!useAI && raw.filter((q) => Number.isInteger(q.u)).length < raw.length * 0.6, files:o.files.map((f) => f.name), at:Date.now(), engine:useAI ? "ai" : "rule", hdr:H, ptsShown:ptsKnown === raw.length && (!ptsDerived || !useAI), ptsAny:ptsKnown > 0, ptsDerived, notes, refNote, stdAuto:!!ctx.stds.length && !stdShown, by:S.name || ""};
     S.exams[ex.id] = ex;
     say("حفظ نتيجة الفحص…", 98);
     try { await store.save(ex); } catch (x) { toast("تعذّر حفظ الفحص في حسابك؛ صدّر نسخة احتياطية"); }
@@ -4876,7 +4880,11 @@ const JAW_RULES = [
   "سُلّم تقدير لكل سؤال مقالي في نموذج الإجابة، ودقة علمية في نموذج الإجابة.",
   "مكونات درجة المادة (المسار الوطني): المهام الأدائية والمشاركة 40 • الاختبار القصير 20 • اختبار نهاية الفترة 40 (العربية والإنجليزية والرياضيات والعلوم).",
   "مواد التقويم التكويني (الدراسات الاجتماعية، الدراسات الإسلامية والقرآن للابتدائي والمتوسط، التفكير الناقد، المهارات الرقمية، التربية الوطنية، الفنية والبدنية والحياتية): لا اختبار نهائي؛ 40 مهام أدائية و60 تقويمات تحريرية/عملية، فلا يُلزم اختبارها بنموذج 30 فقرة.",
-  "المسار المصري: الدرجة والزمن وعدد الأسئلة والمستويات وفق مواصفة الوزارة للمادة والصف (مثل اللغة العربية: 30 درجة × 2 = 60، وساعتان ونصف)."];
+  "المسار المصري: الدرجة والزمن وعدد الأسئلة والمستويات وفق مواصفة الوزارة للمادة والصف (مثل اللغة العربية: 30 درجة × 2 = 60، وساعتان ونصف).",
+  "الدليل الشامل لإعداد الأوراق الاختبارية 2026/2027 (قسم الجودة – لجنة الاختبارات): ورق A4 أبيض دون إطار، هوامش 1.5 سم، خط Traditional Arabic 14 (16 للصفوف 1–3) وHelvetica للإنجليزي، أسود دون تظليل أو تسطير.",
+  "الدليل الشامل: البدائل «أ)» و«a)» بقوس واحد، والقصيرة أفقيًا في جدول مخفي والطويلة رأسيًا، والصواب والخطأ في جدول بثلاثة أعمدة، وأسطر الإجابة منقطة.",
+  "الدليل الشامل: درجة السؤال بصيغة ( / 10) بجانب عنوانه وفي المرآة الخارجية، و«يتبع ←» أسفل كل صفحة عدا الأخيرة، والخاتمة «انتهت الأسئلة» وحدها دون تمنيات، وصفحة «مسودة» في الرياضيات.",
+  "الدليل الشامل: تحكم المنصة آليًا على ما يُقرأ من الملف وتملأ بطاقة المراجعة الأكاديمية (16 بندًا)؛ ملاحظات الإخراج الفني لا تجعل الاختبار «غير مطابق» وحدها."];
 (function () {
   const _je = judgeExam;
   judgeExam = function (ex) {
@@ -4945,6 +4953,7 @@ function secProfile(sec) {
     for (const g of out.groups) for (const r of g.rows) {
       if (r.lvl !== "bad") continue;
       const why = lvG && LVRX.test(r.t) ? "المستوى المعرفي" : unG && UNRX.test(r.t) ? "الوحدة/الفرع" : ptG && PTRX.test(r.t) ? "درجات الفقرات" : "";
+      if (/^بيانات أساسية غير مكتوبة/.test(r.t)) { r.lvl = "warn"; r.t += " (نقص إداري يُستكمل قبل الاعتماد، ولا يمس صلاحية القياس)"; continue; }
       if (why) { r.lvl = "warn"; r.t += ` (مبني على تقدير آلي لـ${why} لم يؤكده المعلم، فلا يُعدّ مخالفة مؤكدة)`; r.d = r.d || `أكّد ${why} لكل فقرة في «بناء الاختبار» ليصبح هذا البند حكمًا نهائيًا.`; soft.push(why); }
     }
     const all = out.groups.flatMap((g) => g.rows);
@@ -4969,6 +4978,170 @@ function secProfile(sec) {
     out.groups.unshift({t:"أساس الحكم وموضوعيته", rows});
     if (rows.some((r) => r.lvl === "warn") && out.verdict === "ok") out.verdict = "warn";
     out.counts = {bad:out.groups.flatMap((g) => g.rows).filter((r) => r.lvl === "bad").length, warn:out.groups.flatMap((g) => g.rows).filter((r) => r.lvl === "warn").length};
+    return out;
+  };
+})();
+
+// format facts of the uploaded file, for the guide's technical checks
+const PDF_FS = [];
+async function docxFmt(file) {
+  try {
+    const XL = await loadXLSX(); const C = XL.CFB || window.CFB; const z = C.read(new Uint8Array(await file.arrayBuffer()), {type:"array"});
+    const rd = (p) => { const e = C.find(z, p) || C.find(z, "/" + p); return e ? new TextDecoder().decode(e.content) : ""; };
+    const x = rd("word/document.xml"), st = rd("word/styles.xml"); if (!x) return null;
+    const dd = (st.match(/<w:docDefaults>[\s\S]*?<\/w:docDefaults>/) || [""])[0];
+    const dSz = Number((dd.match(/<w:szCs w:val="(\d+)"/) || dd.match(/<w:sz w:val="(\d+)"/) || [])[1]) || 24;
+    const dFont = (dd.match(/w:cs="([^"]+)"/) || dd.match(/w:ascii="([^"]+)"/) || [])[1] || "";
+    const fontW = {}, sizeW = {}; let underlined = 0, colored = 0, shaded = 0;
+    for (const r of x.match(/<w:r\b[\s\S]*?<\/w:r>/g) || []) {
+      const txt = (r.match(/<w:t[^>]*>([^<]*)<\/w:t>/g) || []).map((t) => t.replace(/<[^>]+>/g, "")).join(""); const L = txt.replace(/\s/g, "").length; if (!L) continue;
+      const pr = (r.match(/<w:rPr>[\s\S]*?<\/w:rPr>/) || [""])[0], ar = /[\u0600-\u06FF]/.test(txt);
+      const f = (ar ? pr.match(/w:cs="([^"]+)"/) : null) || pr.match(/w:ascii="([^"]+)"/) || pr.match(/w:cs="([^"]+)"/); const fn = f ? f[1] : dFont; if (fn) fontW[fn] = (fontW[fn] || 0) + L;
+      const s = Number(((ar ? pr.match(/<w:szCs w:val="(\d+)"/) : null) || pr.match(/<w:sz w:val="(\d+)"/) || [])[1]) || dSz; sizeW[s / 2] = (sizeW[s / 2] || 0) + L;
+      if (/<w:u w:val="(?!none)/.test(pr)) underlined++;
+      if (/<w:color w:val="(?!auto|000000)[0-9A-Fa-f]{6}"/.test(pr)) colored++;
+      if (/<w:highlight |<w:shd [^>]*w:fill="(?!auto|FFFFFF|ffffff)[0-9A-Fa-f]{6}"/.test(pr)) shaded++;
+    }
+    const top = (o) => Object.entries(o).sort((a, b) => b[1] - a[1]).map((e) => e[0]);
+    const sect = (x.match(/<w:sectPr[\s\S]*?<\/w:sectPr>/g) || []).pop() || "";
+    const pw = Number((sect.match(/<w:pgSz[^>]*w:w="(\d+)"/) || [])[1]), ph = Number((sect.match(/<w:pgSz[^>]*w:h="(\d+)"/) || [])[1]);
+    const mg = ["top", "bottom", "left", "right"].map((k) => Number((sect.match(new RegExp(`<w:pgMar[^>]*w:${k}="(-?\\d+)"`)) || [])[1])).filter((v) => !isNaN(v)).map((v) => Math.abs(v) / 567);
+    return {kind:"docx", fonts:top(fontW).slice(0, 3), size:Number(top(sizeW)[0]) || null, underlined, colored, shaded,
+      a4:pw && ph ? Math.abs(Math.min(pw, ph) - 11906) < 120 && Math.abs(Math.max(pw, ph) - 16838) < 120 : null, margins:mg.length === 4 ? mg : null,
+      border:/<w:pgBorders/.test(sect), eq:(x.match(/<m:oMath\b/g) || []).length, mathImages:(x.match(/<w:drawing>|<w:pict>/g) || []).length};
+  } catch (e) { return null; }
+}
+
+// ================= الدليل الشامل لإعداد الأوراق الاختبارية – مدارس جواثا الأهلية 2026/2027 =================
+// Balanced severity: a formatting rule from the guide is a technical note (never «غير مطابق» on its own);
+// «غير مطابق» stays reserved for definite violations of the official spec (marks, questions, levels read from the paper…).
+const GUIDE_SELF = [
+  ["المواصفات العامة", ["ورق أبيض A4 خالٍ من الهوية والشعارات", "عدم وجود إطار أو زخارف", "الهوامش 1.5 سم من جميع الجهات", "ترقيم Plain Number 2 في منتصف الأسفل دون خطوط أو رموز", "تسلسل الصفحات", "خلو صفحات الأسئلة من الأسماء والبيانات", "المرآة الخارجية المعتمدة دون تعديل", "كتابة «يتبع ←» أسفل الصفحات عدا الصفحة الأخيرة"]],
+  ["الخطوط والتنسيق الفني", ["خط Traditional Arabic للاختبارات العربية", "خط Helvetica 55 للعناوين و45 للمتن الإنجليزي", "حجم الخط 16 من الأول إلى الثالث الابتدائي، و14 لبقية الصفوف", "لون الخط أسود", "العناوين العربية بالخط العريض", "المتن بالخط الخفيف", "المسافات 1 مم بين الفقرات و1.5 مم بين الأسئلة الرئيسة", "الاتجاه والمحاذاة والترقيم من اليمين إلى اليسار للعربية", "عدم التظليل", "خلو العناوين والمتن والبدائل من التسطير", "جداول واضحة دون زخارف", "تسلسل الأسئلة والفقرات"]],
+  ["الاختيار من متعدد والصواب والخطأ", ["عدم وجود علامة ترقيم في نهاية العنوان", "بدء ترقيم الفقرات من 1", "البدائل العربية بحرف وقوس واحد: أ)", "البدائل الإنجليزية بحرف صغير وقوس واحد: a)", "توحيد محاذاة البدائل والمسافات بينها", "البدائل القصيرة أفقيًا في جدول مخفي الحدود", "البدائل الطويلة رأسيًا", "جدول الصواب والخطأ بثلاثة أعمدة وحدود ظاهرة"]],
+  ["المساحات المخصصة للإجابة", ["أسطر الإجابة منقطة، عدا أسئلة الخط والإملاء", "ثلاثة خطوط إرشادية متساوية للخط والإملاء في الصفوف الأولية", "حجم خط النقاط 8 وتباعد 1.5 في أسطر الخط والإملاء", "عدد الأسطر وطولها مناسب", "مسافات الأسطر مناسبة", "عدم فصل السؤال عن بدائله أو رسمه", "جدول تحليل الكلمات وتوزيع الدرجة بالتساوي على المربعات"]],
+  ["الرسومات والصور والمعادلات", ["رسومات Clip Art بالأبيض والأسود", "عدم وجود صور فوتوغرافية", "وضوح الرسومات", "المعادلات محررة وليست صورًا"]],
+  ["إظهار الدرجات", ["درجات الأسئلة الرئيسة في المرآة الخارجية", "الدرجة بين قوسين وشرطة مائلة: ( / 10)", "اتجاه الدرجات صحيح", "عدم استخدام أشكال هندسية للدرجات", "تطابق مجموع الدرجات مع الدرجة الكلية والمرآة"]],
+  ["خاتمة الورقة والطباعة", ["عبارة «انتهت الأسئلة» / «End of Questions»", "توسيط الخاتمة دون عبارات إضافية أو تمنيات بالتوفيق", "الطباعة حسب الصف (وجه للصفين 1–2، ووجهان للصفوف 3–12)", "النسخة النهائية PDF", "معاينة نسخة مطبوعة"]],
+  ["المراجعة والاعتماد والسرية", ["التدقيق اللغوي", "التدقيق الفني", "سرية الاختبار", "استخدام بطاقة التقييم الذاتي قبل الرفع", "تسليم الاختبار مع البطاقة إلى المشرف"]]];
+const GUIDE_ACAD = [
+  ["المطابقة لجدول المواصفات", ["عدد الأسئلة الرئيسة والفرعية ونوعها يطابق جدول المواصفات المعتمد", "درجة كل سؤال وجزئية مطابقة للجدول، والمجموع 40 درجة", "توزيع الدرجات على المستويات: معرفة 40٪ – تطبيق 40٪ – استدلال 20٪ (16/16/8)", "توزيع الدرجات على الوحدات يطابق أوزانها النسبية"]],
+  ["جودة صياغة الأسئلة", ["صياغة واضحة لا تحتمل أكثر من معنى، خالية من الإيحاء بالإجابة", "سلامة لغوية وعلمية مع ضبط الكلمات بالشكل عند الحاجة", "الصور والرسومات واضحة ودقيقة ومرتبطة بالدروس", "لا يُبنى سؤال على نتيجة سؤال آخر", "الأسئلة محددة الإجابة ولا تستغرق معظم وقت الطالب"]],
+  ["تنوع الأسئلة ومستوياتها", ["التنوع بين الأسئلة الموضوعية والمقالية", "تنويع الصيغ الموضوعية: اختيار من متعدد، صواب أو خطأ، إكمال، مزاوجة", "الأسئلة متدرجة من السهل إلى الصعب وتراعي الفروق الفردية", "الاختيار من متعدد: إجابة صحيحة واحدة وبدائل مقنعة بالعدد المعتمد"]],
+  ["الإخراج العلمي", ["تعليمات كل سؤال واضحة ودرجته مكتوبة بجانبه", "نموذج إجابة معتمد مع توزيع درجات الفقرات المقالية", "الزمن المخصص مناسب لعدد الأسئلة ونوعها"]]];
+// minutes a student needs per item (rules of thumb collected from university testing centres: T/F ½ min, MCQ 1 min, short answer 2 min, essay more), +5 min review
+const ITEM_MIN = {tf:0.5, mcq:1, match:1, comp:1, essay:2.5};
+function durMinutes(s) {
+  const t = normAr(normD(s || "")); if (!t) return null;
+  let m = 0; const h = t.match(/(\d+(?:\.\d+)?)\s*(?:ساعه|ساعات|hour|hr)/); if (h) m += Number(h[1]) * 60;
+  if (/ساعتان|ساعتين/.test(t)) m += 120; else if (/ساعه ونصف/.test(t) && !h) m += 90; else if (/(^|\s)ساعه(\s|$)/.test(t) && !h) m += 60;
+  if (/ونصف/.test(t) && (h || /ساعتان|ساعتين/.test(t))) m += 30;
+  const mi = t.match(/(\d+)\s*(?:دقيقه|دقائق|د\b|min)/); if (mi) m += Number(mi[1]);
+  if (!m) { const n = t.match(/^(\d{2,3})$/); if (n) m = Number(n[1]); }
+  return m || null;
+}
+function guideRows(ex, J) {
+  const its = ex.items || [], m = ex.meta, imp = ex.imp || {}, raw = fixPdfAr(String(imp.raw || "")), F = imp.fmt || null;
+  const self = [], acad = [], A = (no, lvl, t, d) => self.push({lvl, t:`(بند ${no}) ${t}`, d});
+  const endQ = raw.search(/انتهت\s*(?:ال)?(?:أ|ا)سئلة|End of Questions/i), body = endQ > 0 ? raw.slice(0, endQ) : raw;
+  const en = (m.section === "دولي") || /english|إنجليز|انجليز/i.test(m.subject || "");
+  const gi = typeof gradeInfo === "function" ? gradeInfo(m) : null;
+  if (raw) {
+    // 45–46 closing phrase, no wishes
+    if (endQ < 0) A(45, "warn", "لم تُكتب عبارة «انتهت الأسئلة» بعد آخر سؤال.", en ? "اكتب: End of Questions في منتصف الصفحة." : "اكتب: انتهت الأسئلة في منتصف الصفحة بعد آخر سؤال.");
+    else A(45, "ok", "عبارة انتهاء الأسئلة موجودة.");
+    const wish = raw.match(/(مع\s*(?:أطيب|اطيب|خالص)?\s*(?:ال)?تمنيات|بالتوفيق والنجاح|تمنياتي|good luck|best wishes)/i);
+    if (wish) A(46, "warn", `توجد عبارة إضافية في خاتمة الورقة («${wish[1]}»).`, "احذف عبارات التمني؛ الدليل يمنع أي عبارة غير «انتهت الأسئلة».");
+    // 6 names / student data inside question pages
+    const q1 = body.search(/(?:^|\n)\s*(?:السؤال|Question)\s*(?:الأول|الاول|1|One)\b/i);
+    if (q1 > 0 && /اسم\s*(?:ال)?طالب|Student'?s?\s*name/i.test(body.slice(q1))) A(6, "warn", "توجد خانة اسم الطالب أو بياناته داخل صفحات الأسئلة.", "اكتفِ بالمرآة الخارجية لبيانات الطالب.");
+    // 8 «يتبع ←» on every page but the last question page (PDF pages known)
+    if (F && F.pages && F.pages.length > 1) {
+      const P = F.pages, last = P.findIndex((p) => p.end); const qp = (last >= 0 ? P.slice(0, last + 1) : P).filter((p) => !p.cover);
+      const miss = qp.slice(0, -1).filter((p) => !p.follow).map((p) => p.n), extra = qp.length && qp[qp.length - 1].follow ? qp[qp.length - 1].n : null;
+      if (miss.length || extra) A(8, "warn", [miss.length ? "لا توجد «يتبع ←» أسفل الصفحة " + miss.join("، ") : "", extra ? "كُتبت «يتبع ←» في الصفحة الأخيرة من الأسئلة (" + extra + ")" : ""].filter(Boolean).join("؛ ") + ".", "تُكتب «يتبع ←» أسفل كل صفحة تليها صفحة أسئلة، ولا تُكتب في الصفحة الأخيرة.");
+      else A(8, "ok", "«يتبع ←» مكتوبة في مواضعها.");
+    }
+    // 19/24 option letters
+    const badOpt = en ? body.match(/(?:^|\n|\s{2,})(?:[A-D][.)]|\([a-dA-D]\)|[a-d]\.)\s+\S/g) : body.match(/(?:^|\n|\s)\(\s*[أبجد]\s*\)\s+(?!اختر|أجب|اجب|ضع|صل|أكمل|اكمل)\S/g);
+    if (badOpt && badOpt.length >= 3) A(en ? 24 : 23, "warn", `صيغة حروف البدائل غير المعتمدة (${badOpt.length} موضعًا، مثل «${badOpt[0].trim().slice(0, 6)}»).`, en ? "اكتب البدائل بحرف صغير وقوس واحد: a) b) c) d)" : "اكتب البدائل بحرف وقوس واحد: أ) ب) ج) د)");
+    // 29 answer lines
+    if (/_{6,}|(?:-\s?){8,}|—{4,}/.test(body) && !(gi && gi.n <= 3)) A(29, "warn", "توجد أسطر إجابة متصلة أو متقطعة بشرطات.", "استخدم الأسطر المنقطة (......) لأسطر الإجابة.");
+    // 21 main titles without end punctuation; 41 marks as ( / N)
+    const heads = body.split("\n").filter((l) => /^\s*(?:السؤال|Question)\s+(?:الأول|الاول|الثاني|الثالث|الرابع|الخامس|السادس|السابع|الثامن|التاسع|العاشر|\d{1,2}|One|Two|Three|Four|Five|Six|Seven|Eight)\b|^\s*(?:السؤال)\s+(?:الأول|الاول|الثاني|الثالث|الرابع|الخامس|السادس|السابع|الثامن|التاسع|العاشر)/i.test(l) && l.length < 160 && !/^\s*السؤال\s+\S+\s+\d+(?:[.,]\d+)?\s*$/.test(l));
+    if (heads.length) {
+      const punct = heads.filter((l) => /[.:؛;،,]\s*$/.test(l.replace(/\(\s*[^()]*\/\s*[^()]*\)|\(\s*\d+[^()]*\)/g, "").replace(/\/\s*\(\s*[^()]*\)/g, "").trim()) && !/[:：]\s*$/.test(l.split(/[:：]/)[0]));
+      if (punct.length) A(21, "warn", `${punct.length} عنوان سؤال رئيس ينتهي بعلامة ترقيم.`, "احذف علامة الترقيم من نهاية عنوان السؤال.");
+      const slash = heads.filter((l) => /\(\s*\/\s*\d|\/\s*\(\s*[^()]{0,4}\d|\(\s*\d+(?:[.,]\d+)?\s*\/\s*\)/.test(l)).length, words = heads.filter((l) => /\d\s*(?:درجة|درجات|درجه|marks?)/i.test(l)).length;
+      if (slash === heads.length) A(41, "ok", "درجات الأسئلة الرئيسة مكتوبة بالصيغة المعتمدة ( / 10).");
+      else if (words) A(41, "warn", "درجات بعض الأسئلة الرئيسة مكتوبة بالكلمات لا بالصيغة المعتمدة.", "اكتب الدرجة بين قوسين مع شرطة مائلة وفراغ للدرجة المستحقة: ( / 10).");
+      else if (!slash) A(41, "warn", "لم تُكتب درجة السؤال الرئيس بجانب عنوانه.", "اكتب بجانب كل سؤال رئيس: ( / الدرجة).");
+    }
+    // 22 numbering restarts from 1 in each main question (as in the guide's model paper)
+    if (heads.length >= 2) {
+      const blocks = body.split(/\n\s*(?:السؤال|Question)\s+(?:الأول|الاول|الثاني|الثالث|الرابع|الخامس|السادس|السابع|الثامن|التاسع|العاشر|\d{1,2}|One|Two|Three|Four|Five|Six)[^\n]*/i).slice(1), firsts = blocks.map((b) => { const x = b.match(/(?:^|\n)\s*(\d{1,2})\s*[.)\-]\s/); return x ? Number(x[1]) : null; }).filter((x) => x != null);
+      if (firsts.length >= 2 && firsts.slice(1).some((x) => x > 1)) A(22, "warn", "ترقيم الفقرات متسلسل عبر الأسئلة ولا يبدأ من 1 في كل سؤال رئيس.", "ابدأ ترقيم فقرات كل سؤال رئيس من 1 كما في نموذج الدليل.");
+    }
+    // 40 draft page for mathematics
+    if (/رياض|math/i.test(m.subject || "") && !/مسود[ةه]|Draft/i.test(raw)) A(40, "warn", "لا توجد صفحة «مسودة / Draft» في نهاية اختبار الرياضيات.", "أضف صفحة بعنوان «مسودة / Draft» في نهاية الورقة.");
+  }
+  // facts read from the Word file itself
+  if (F && F.kind === "docx") {
+    if (F.a4 === false) A(1, "warn", "مقاس الصفحة ليس A4.", "اضبط مقاس الورق A4.");
+    if (F.margins && F.margins.some((x) => Math.abs(x - 1.5) > 0.15)) A(3, "warn", `الهوامش ${F.margins.map((x) => x.toFixed(1)).join(" / ")} سم، والمعتمد 1.5 سم من جميع الجهات.`, "Layout ← Margins ← Custom: 1.5 سم للجهات الأربع.");
+    if (F.border) A(2, "warn", "يوجد إطار للصفحة.", "احذف حدود الصفحة (Page Borders).");
+    const wantFont = en ? /helvetica/i : /traditional arabic/i;
+    if (F.fonts && F.fonts.length && !F.fonts.slice(0, 1).some((f) => wantFont.test(f))) A(en ? 10 : 9, "warn", `الخط الغالب «${F.fonts[0]}»، والمعتمد ${en ? "Helvetica 55/45" : "Traditional Arabic"}.`);
+    const wantSz = gi && gi.n <= 3 ? 16 : 14;
+    if (F.size && Math.abs(F.size - wantSz) >= 1) A(11, "warn", `حجم الخط الغالب ${F.size}، والمعتمد ${wantSz}.`);
+    if (F.colored) A(12, "warn", `يوجد نص ملوّن بغير الأسود (${F.colored} موضعًا).`, "اجعل كل النصوص والرموز باللون الأسود.");
+    if (F.shaded) A(17, "warn", `يوجد تظليل أو تمييز لوني (${F.shaded} موضعًا).`, "احذف التظليل والتمييز.");
+    if (F.underlined) A(18, "warn", `يوجد تسطير في ${F.underlined} موضعًا.`, "احذف التسطير من العناوين والمتن والبدائل.");
+    if (F.mathImages && !F.eq && /رياض|math/i.test(m.subject || "")) A(39, "warn", "يبدو أن المعادلات مدرجة صورًا؛ لم يُعثر على معادلات محررة.", "اكتب المعادلات بمحرر المعادلات.");
+  } else if (F && F.kind === "pdf") {
+    if (F.a4 === false) A(1, "warn", "مقاس صفحات الملف ليس A4.");
+    const wantSz = gi && gi.n <= 3 ? 16 : 14;
+    if (F.size && Math.abs(F.size - wantSz) >= 1.5) A(11, "warn", `حجم خط المتن التقريبي ${F.size}، والمعتمد ${wantSz}.`);
+  }
+  // marks: sum vs total and the cover mirror (44)
+  const T = Number(m.total) || 0, sum = its.reduce((s, i) => s + (Number(i.pts) || 0), 0);
+  if (T && Math.abs(sum - T) > 0.01 && imp.ptsHow === "paper") A(44, "warn", `مجموع درجات الفقرات ${fmt(sum, 1)} ولا يساوي الدرجة الكلية ${fmt(T)}.`);
+  const nAuto = new Set(self.map((r) => Number((r.t.match(/بند (\d+)/) || [])[1]))).size;
+  // ----- academic review card: filled from the judgement already made, plus three checks of its own -----
+  const allRows = (J.groups || []).flatMap((g) => g.rows || []).filter((r) => !/^(?:قاعدة الحكم|المكتوب في الرأس|قُرئ من الورقة|\(بند)/.test(r.t));
+  const worst = (re) => { const r = allRows.filter((x) => re.test(x.t)); return !r.length ? null : r.some((x) => x.lvl === "bad") ? "bad" : r.some((x) => x.lvl === "warn") ? "warn" : "ok"; };
+  const C = (no, lvl, t, d) => acad.push({lvl, t:`(بند ${no}) ${t}`, d});
+  const s1 = worst(/الأسئلة الرئيسة|عدد المفردات|عدد الفقرات|بنية الأسئلة/); if (s1) C(1, s1, "عدد الأسئلة الرئيسة والفرعية ونوعها مقارنة بجدول المواصفات.");
+  const s2 = worst(/الدرجة الكلية|مجموع درجات|درجات الأسئلة الرئيسة/); if (s2) C(2, s2, "درجة كل سؤال ومجموع الدرجات.");
+  const s3 = worst(/مستوى «/); if (s3) C(3, s3, "توزيع الدرجات على المستويات المعرفية.");
+  const s4 = worst(/توزيع الدرجات على|خلايا جدول المواصفات|الوزن النسبي/); if (s4) C(4, s4, "توزيع الدرجات على الوحدات حسب أوزانها.");
+  const s5 = worst(/النفي|دائمًا|التعميم|«جميع ما سبق»|الإحالة|يحيل إلى نص|أطول البدائل/); C(5, s5 || "ok", "وضوح الصياغة وخلوها من الإيحاء (النفي، كلمات التعميم، الإحالة إلى نص غائب، إطالة البديل الصحيح).");
+  const types = new Set(its.map((i) => i.type)), objT = ["mcq", "tf", "comp", "match"].filter((t) => types.has(t));
+  C(10, types.has("essay") && objT.length ? "ok" : "warn", types.has("essay") && objT.length ? "الاختبار يجمع بين الأسئلة الموضوعية والمقالية." : "الاختبار لا يجمع بين الموضوعي والمقالي.");
+  C(11, objT.length >= 2 ? "ok" : "warn", `الصيغ الموضوعية المستخدمة: ${objT.map((t) => ({mcq:"اختيار من متعدد", tf:"صواب وخطأ", comp:"إكمال", match:"مزاوجة"})[t]).join("، ") || "لا شيء"}.`, objT.length >= 2 ? null : "نوّع الصيغ الموضوعية (اختيار من متعدد، صواب وخطأ، إكمال، مزاوجة).");
+  const s12 = worst(/ترتيب الفقرات|متدرج/); if (s12) C(12, s12, "تدرج الأسئلة من السهل إلى الصعب.");
+  const s13 = worst(/البدائل|بديل/); if (s13) C(13, s13, "أسئلة الاختيار من متعدد: إجابة واحدة وبدائل مقنعة بالعدد المعتمد.");
+  C(14, imp.ptsHow === "paper" || !ex.imp ? "ok" : "warn", imp.ptsHow === "paper" || !ex.imp ? "درجة كل سؤال مكتوبة بجانبه." : "درجات بعض الفقرات غير مكتوبة على الورقة.");
+  const keyed = its.filter((i) => i.type === "mcq" ? Number.isInteger(i.key) : String(i.key ?? "").trim() !== "").length;
+  const openIt = its.filter((i) => i.type !== "mcq"), openKeyed = openIt.filter((i) => String(i.key ?? "").trim() !== "").length;
+  const hasKey = ex.imp ? (endQ > 0 && /نموذج\s*(?:ال)?(?:إ|ا)جابة|(?:ال)?(?:إ|ا)جابات/.test(raw.slice(endQ))) || (openIt.length && openKeyed >= openIt.length * 0.8) : keyed >= its.length * 0.8;
+  C(15, hasKey ? "ok" : "warn", hasKey ? "نموذج الإجابة موجود." : "لم يُرفق نموذج إجابة يغطي الأسئلة.", hasKey ? null : "أرفق نموذج الإجابة مع توزيع درجات الفقرات المقالية.");
+  const need = Math.round(its.reduce((s, i) => s + (ITEM_MIN[i.type] || 2) * (i.type === "essay" && Number(i.pts) > 2 ? Math.min(3, Number(i.pts) / 2) : 1), 0) + 5), dm = durMinutes(m.duration || (imp.hdr || {}).duration);
+  if (dm) C(16, need > dm * 1.1 ? "warn" : "ok", `الزمن ${dm} دقيقة، والوقت التقديري لحل الأسئلة نحو ${need} دقيقة.`, need > dm * 1.1 ? "خفّف عدد الفقرات أو زد الزمن؛ التقدير: صواب وخطأ ½ دقيقة، اختيار من متعدد دقيقة، إجابة قصيرة 2–3 دقائق، ومراجعة 5 دقائق." : null);
+  else C(16, "warn", `لم يُكتب الزمن؛ الوقت التقديري لحل الأسئلة نحو ${need} دقيقة.`, "اكتب زمن الاختبار في المرآة الخارجية.");
+  return {self, acad, nAuto};
+}
+(function () {
+  const _jg = judgeExam;
+  judgeExam = function (ex) {
+    const out = _jg(ex); if (!out || out.verdict === "none" || !out.groups) return out;
+    let G; try { G = guideRows(ex, out); } catch (e) { console.error(e); return out; }
+    const manual = 54 - G.nAuto;
+    if (G.self.length) out.groups.push({t:"الدليل الشامل – الإخراج الفني (بطاقة التقييم الذاتي)", rows:[...G.self, {lvl:"ok", t:`تحققت المنصة آليًا من ${G.nAuto} بندًا من 54؛ وبقية البنود (الهوامش والخطوط والرسومات والطباعة… ما لم يُقرأ من الملف) يتحقق منها المعلم في بطاقة التقييم الذاتي. ملاحظات الإخراج الفني لا تجعل الاختبار «غير مطابق» وحدها.`}]});
+    out.groups.push({t:"الدليل الشامل – بطاقة المراجعة الأكاديمية (معبّأة آليًا)", rows:[...G.acad, {lvl:"ok", t:"البنود 6–9 (السلامة اللغوية والعلمية، وضوح الرسومات، استقلال الأسئلة، تحديد الإجابة) يحكم عليها المشرف قراءةً."}]});
+    const all = out.groups.flatMap((g) => g.rows);
+    if (out.verdict === "ok" && all.some((r) => r.lvl === "warn")) out.verdict = "warn";
+    out.counts = {bad:all.filter((r) => r.lvl === "bad").length, warn:all.filter((r) => r.lvl === "warn").length};
     return out;
   };
 })();
