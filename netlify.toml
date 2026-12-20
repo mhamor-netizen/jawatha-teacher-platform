@@ -1,0 +1,3 @@
+[build]
+  publish = "teacher-platform"
+  edge_functions = "netlify/edge-functions"

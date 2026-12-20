@@ -1,0 +1,20 @@
+rules_version = '2';
+// قواعد Firebase Storage – مكتبة الكتب لمنصة المعلم للاختبارات
+service firebase.storage {
+  match /b/{bucket}/o {
+    function em() { return request.auth.token.email.lower(); }
+    function signedPw() { return request.auth != null && request.auth.token.firebase.sign_in_provider == 'password'; }
+    function isAdmin() {
+      return signedPw() && (em() in ['mhamor@jawatha.edu.sa']
+        || em() in firestore.get(/databases/(default)/documents/config/admins).data.emails);
+    }
+    function isStaff() { return signedPw() && firestore.exists(/databases/(default)/documents/staff/$(em())); }
+    function isReviewer() { return isAdmin() || (isStaff() && firestore.get(/databases/(default)/documents/staff/$(em())).data.role != 'teacher'); }
+    match /books/{file} {
+      allow read: if isStaff() || isAdmin();
+      allow write: if isReviewer()
+        && (request.resource == null || (request.resource.size < 400 * 1024 * 1024 && request.resource.contentType == 'application/pdf'));
+      allow delete: if isReviewer();
+    }
+  }
+}
