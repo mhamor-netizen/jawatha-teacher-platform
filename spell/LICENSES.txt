@@ -1,0 +1,4 @@
+ملفات التدقيق الإملائي في هذا المجلد (تعمل في المتصفح دون إنترنت خارجي ودون ذكاء اصطناعي):
+- ar.aff / ar.dic: معجم آية سبل العربي (Ayaspell) 3.2 – Mohamed Kebdani – مرخّص GPL 2.0 / LGPL 2.1 / MPL 1.1 – https://sourceforge.net/projects/ayaspell/
+- en_US.aff / en_US.dic و en_GB.aff / en_GB.dic: معاجم Hunspell الإنجليزية (SCOWL / LibreOffice) – تراخيص حرة (BSD/MIT-like و MPL/LGPL/GPL).
+- arspell.js: Hunspell مُجمّع WebAssembly عبر مكتبة hunspell-asm (MIT)، ومحرك Hunspell نفسه مرخّص GPL/LGPL/MPL.
