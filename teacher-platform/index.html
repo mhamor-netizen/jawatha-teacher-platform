@@ -1745,14 +1745,19 @@ async function mailDialog(ex, kind = "check") {
   const guess = ex.meta.teacherEmail || (findTeacher(ex.meta.teacher) || {}).email || "";
   const picked = new Set(guess ? [guess] : []);
   const isSup = (t) => t.role && t.role !== "teacher";
-  const q = h("input", {class:"i", id:"ml_q", placeholder:"🔎 بحث بالاسم أو المادة أو البريد"});
-  const listBox = h("div", {class:"stack", style:"gap:2px;max-height:38vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px 10px"});
-  const chip = h("div", {class:"small muted"});
-  const upd = () => { chip.textContent = picked.size ? "المستلمون: " + [...picked].map((e) => { const t = T.find((x) => x.email === e); return t && t.name ? t.name : e; }).join("، ") : "لم تختر مستلمًا بعد"; };
+  const q = h("input", {class:"i", id:"ml_q", placeholder:"🔎 بحث بالاسم أو المادة أو البريد", style:"flex:1 1 220px;font-size:16px;min-height:44px"});
+  const listBox = h("div", {class:"mlist", role:"listbox", "aria-multiselectable":"true", "aria-label":"المستلمون", style:"flex:none;display:flex;flex-direction:column;gap:6px;min-height:240px;height:min(48vh,460px);overflow-y:auto;overflow-x:hidden;border:1px solid var(--line);border-radius:12px;padding:8px"});
+  const chip = h("div", {style:"flex:none;font-size:15px;font-weight:700;padding:8px 12px;border-radius:10px;background:color-mix(in srgb, var(--brand) 14%, transparent)"});
+  const upd = () => { chip.textContent = picked.size ? "✓ المستلمون (" + picked.size + "): " + [...picked].map((e) => { const t = T.find((x) => x.email === e); return t && t.name ? t.name : e; }).join("، ") : "لم تختر مستلمًا بعد — اضغط على اسم المعلم أو المشرف لتحديده"; };
   const draw = () => { const k = normAr(q.value).toLowerCase();
     const show = T.filter((t) => !k || normAr([t.name, t.subject, t.email, ROLES[t.role] || ""].join(" ")).toLowerCase().includes(k));
-    const grp = (title, arr) => arr.length ? [h("b", {class:"small", style:"margin-top:6px"}, title + " (" + arr.length + ")"), ...arr.map((t) => { const cb = h("input", {type:"checkbox", checked:picked.has(t.email), onchange:(e) => { e.target.checked ? picked.add(t.email) : picked.delete(t.email); upd(); }});
-      return h("label", {class:"check", style:"margin:0"}, cb, h("span", {}, (t.name || t.email) + " ", h("span", {class:"muted small"}, [isSup(t) ? ROLES[t.role] : t.subject, t.email].filter(Boolean).join(" • ")))); })] : [];
+    const rowSt = (on) => "display:flex;align-items:center;gap:12px;margin:0;padding:12px 14px;min-height:56px;border-radius:10px;cursor:pointer;border:2px solid " + (on ? "var(--brand)" : "var(--line)") + ";background:" + (on ? "color-mix(in srgb, var(--brand) 16%, transparent)" : "transparent");
+    const grp = (title, arr) => arr.length ? [h("div", {style:"flex:none;position:sticky;top:-8px;z-index:1;background:var(--card, var(--bg));padding:6px 4px;font-size:15px;font-weight:800"}, title + " (" + arr.length + ")"), ...arr.map((t) => {
+      const lab = h("label", {style:rowSt(picked.has(t.email))});
+      const cb = h("input", {type:"checkbox", checked:picked.has(t.email), style:"width:22px;height:22px;flex:none;accent-color:var(--brand)", onchange:(e) => { e.target.checked ? picked.add(t.email) : picked.delete(t.email); lab.style.cssText = rowSt(e.target.checked); upd(); }});
+      lab.append(cb, h("span", {style:"display:flex;flex-direction:column;gap:2px;min-width:0"}, h("span", {style:"font-size:16px;font-weight:700"}, t.name || t.email),
+        h("span", {class:"muted", style:"font-size:13.5px;overflow-wrap:anywhere"}, [isSup(t) ? ROLES[t.role] : t.subject, t.email].filter(Boolean).join(" • "))));
+      return lab; })] : [];
     const kids = [...grp("👔 المشرفون والإدارة", show.filter(isSup)), ...grp("👩‍🏫 المعلمون", show.filter((t) => !isSup(t)))];
     listBox.replaceChildren(...(kids.length ? kids : [h("p", {class:"muted small", style:"margin:4px 0"}, T.length ? "لا نتائج." : "القائمة فارغة: أضف المعلمين والمشرفين من «📇 إيميلات المعلمين والمشرفين»، أو اكتب البريد أدناه.")])); };
   q.oninput = draw; draw(); upd();
@@ -5219,7 +5224,7 @@ async function runLangAI(ex, btn) {
     S.exams[ex.id] = ex; try { await store.save(ex); } catch (e) {}
     toast(ex.lang.list.length ? "اكتمل التدقيق اللغوي: " + ex.lang.list.length + " ملاحظة" : "اكتمل التدقيق اللغوي: لم تُرصد أخطاء مؤكدة");
     render();
-  } catch (x) { if (btn) { btn.disabled = false; btn.textContent = "🔍 تدقيق لغوي شامل"; } toast(x && x.code === "unavailable" ? "التدقيق بالذكاء الاصطناعي متاح في نسخة المنصة على claude.ai" : (typeof aiErr === "function" ? aiErr(x) : "تعذّر التدقيق اللغوي")); }
+  } catch (x) { if (btn) { btn.disabled = false; btn.textContent = "🔍 تدقيق لغوي شامل"; } toast(x && x.code === "unavailable" ? (S.fb ? "سجّل الدخول أولًا لاستخدام التدقيق الشامل" : "التدقيق بالذكاء الاصطناعي غير متاح في هذه النسخة") : (typeof aiErr === "function" ? aiErr(x) : "تعذّر التدقيق اللغوي")); }
 }
 (function () {
   const _jl = judgeExam;
@@ -5229,7 +5234,7 @@ async function runLangAI(ex, btn) {
     const seen = new Set(), ai = (ex.lang && ex.lang.list) || [];
     const aiRows = ai.map((x) => ({lvl:x.sev === "يغير الإجابة" ? "bad" : "warn", t:`الفقرة ${x.n}${x.part && !/السؤال/.test(x.part) ? " (" + x.part + ")" : ""}: «${x.wrong}» ← «${x.right}» — ${x.type || ""}${x.why ? ": " + x.why : ""}${x.sev && x.sev !== "شكلي" ? " [" + x.sev + "]" : ""}.`}));
     const all = [...aiRows, ...rows].filter((r) => { const k = r.t.replace(/ — .*$/, ""); if (seen.has(k)) return false; seen.add(k); return true; });
-    const head = ex.lang ? `دقّق الذكاء الاصطناعي الفقرات والبدائل (${new Date(ex.lang.at).toLocaleDateString("ar-SA")}): ${ai.length ? ai.length + " ملاحظة" : "لا أخطاء مؤكدة"}.` : "تدقيق آلي بالقواعد للأخطاء الشائعة فقط؛ التدقيق الشامل (النحو والصياغة والسلامة العلمية) من زر «🔍 تدقيق لغوي شامل» في صفحة الحكم بنسخة claude.ai.";
+    const head = ex.lang ? `دقّق الذكاء الاصطناعي الفقرات والبدائل (${new Date(ex.lang.at).toLocaleDateString("ar-SA")}): ${ai.length ? ai.length + " ملاحظة" : "لا أخطاء مؤكدة"}.` : "تدقيق آلي بالقواعد للأخطاء الشائعة فقط؛ التدقيق الشامل (النحو والصياغة والسلامة العلمية) من زر «🔍 تدقيق لغوي شامل» في صفحة الحكم.";
     out.groups.push({t:"التدقيق اللغوي", rows:[{lvl:"ok", t:head, d:ex.lang ? null : "البند 6 من بطاقة المراجعة الأكاديمية: سلامة الأسئلة لغويًا وعلميًا."}, ...all.slice(0, 60), ...(all.length ? [] : [{lvl:"ok", t:"لم تُرصد أخطاء لغوية" + (ex.lang ? "." : " شائعة بالقواعد الآلية.")}])]});
     if (aiRows.some((r) => r.lvl === "bad")) out.verdict = "bad"; else if (all.length && out.verdict === "ok") out.verdict = "warn";
     const A = out.groups.flatMap((g) => g.rows); out.counts = {bad:A.filter((r) => r.lvl === "bad").length, warn:A.filter((r) => r.lvl === "warn").length, ok:A.filter((r) => r.lvl === "ok").length};
@@ -5242,9 +5247,82 @@ async function runLangAI(ex, btn) {
     const n = ex.lang ? ex.lang.list.length : null;
     const card = h("div", {class:"card stack", style:"gap:8px"}, h("h2", {style:"margin:0"}, "📝 التدقيق اللغوي"),
       h("p", {class:"small muted", style:"margin:0"}, ex.lang ? `آخر تدقيق شامل: ${n ? n + " ملاحظة تظهر في قسم «التدقيق اللغوي» أدناه وفي تقرير المعلم" : "لم تُرصد أخطاء مؤكدة"}.` : "يفحص الإملاء والنحو والترقيم والضبط ووضوح الصياغة والسلامة العلمية لكل فقرة وبديل، ويُظهر الخطأ والصواب والسبب. لا يجعل الاختبار «غير مطابق» إلا إذا غيّر الخطأ الإجابة الصحيحة."),
-      S.fb && !(CFG && CFG.aiProxy) ? h("p", {class:"small", style:"margin:0"}, "التدقيق الشامل بالذكاء الاصطناعي متاح في نسخة المنصة على claude.ai؛ هنا يعمل التدقيق الآلي للأخطاء الشائعة.") : h("div", {class:"row"}, btn));
+      S.fb && !(CFG && CFG.aiProxy) ? h("p", {class:"small", style:"margin:0"}, "التدقيق الشامل بالذكاء الاصطناعي متاح في نسخة claude.ai؛ هنا يعمل التدقيق الإملائي بالمعجم والقواعد الآلية.") : h("div", {class:"row"}, btn));
     const vi = out.findIndex((x) => x && x.classList && x.classList.contains("verdict"));
     out.splice(vi >= 0 ? vi + 1 : out.length, 0, card);
+    return out;
+  };
+})();
+
+// ================= التدقيق الإملائي بالمعجم (دون ذكاء اصطناعي) =================
+// Hunspell (WebAssembly) + معجم آية سبل العربي (Ayaspell, GPL/LGPL/MPL) و en_US للإنجليزية، محمّلة من مجلد spell/ في الموقع نفسه.
+const SPELL = {};
+async function spellDict(lang) {
+  if (SPELL[lang]) return SPELL[lang];
+  SPELL[lang] = (async () => {
+    if (!window.ArSpellLoad) await loadScript("spell/arspell.js");
+    const get = (f) => fetch("spell/" + f).then((r) => { if (!r.ok) throw new Error("spell_missing"); return r.arrayBuffer(); });
+    const [a, d] = await Promise.all([get(lang + ".aff"), get(lang + ".dic")]);
+    return window.ArSpellLoad(a, d);
+  })();
+  try { return await SPELL[lang]; } catch (e) { delete SPELL[lang]; throw e; }
+}
+// PDF text breaks letter order around «ل/ا/ى» (املدرسة، إىل، اجملتهدين، الإمالئي): if a re-ordering of the word is a valid word, it is a reading artefact, not the teacher's error
+function spellArtefact(w, ok) {
+  const C = new Set();
+  C.add(w.replace(/^([وفبكل]?)ا([\u0621-\u064A])ل/, "$1ال$2")); C.add(w.replace(/^ا([بكفل])ل/, "$1ال")); C.add(w.replace(/ىل/g, "لى")); C.add(w.replace(/^ال([بكفل])/, "$1ال")); C.add(laFix(w));
+  for (let i = 0; i < w.length - 1; i++) C.add(w.slice(0, i) + w[i + 1] + w[i] + w.slice(i + 2));
+  for (let i = 0; i < w.length - 2; i++) { const s = w.slice(i, i + 3); if (/[لاى]/.test(s)) C.add(w.slice(0, i) + [...s].reverse().join("") + w.slice(i + 3)); }
+  C.delete(w); for (const c of C) if (c.length > 1 && ok(c)) return true; return false;
+}
+async function runSpell(ex, btn) {
+  const en = /english|إنجليز|انجليز/i.test(ex.meta.subject || "") || ex.meta.section === "دولي";
+  if (btn) { btn.disabled = true; btn.textContent = "جارٍ التدقيق الإملائي…"; }
+  try {
+    const H0 = await spellDict(en ? "en_US" : "ar"), H1 = en ? await spellDict("en_GB").catch(() => null) : null;
+    const H = {spell:(w) => H0.spell(w) || !!(H1 && H1.spell(w)), suggest:(w) => H0.suggest(w)};
+    const pdf = !!(ex.imp && ex.imp.fmt && ex.imp.fmt.kind === "pdf"), list = [], seen = new Set();
+    (ex.items || []).forEach((it, i) => {
+      const stem = String(it.text || ""), asksFix = /صو[ّ]?ب|صح[ّ]?ح|الخطأ|خطأ|اكتشف|correct the|mistake/i.test(stem);
+      const spellQ = /رسم|مكتوب|إملائ|املائ|همز|التاء|الألف|اللينة|spell/i.test(stem);
+      const parts = [asksFix ? stem.replace(/«[^»]*»|"[^"]*"|“[^”]*”|:.*$/g, " ") : stem, ...(spellQ ? [] : (it.opts || []).map((o) => String(o && (o.t || o.text) || o || "")))];
+      for (const p of parts) {
+        const words = en ? p.match(/[A-Za-z][A-Za-z']{2,}/g) || [] : p.replace(/[\u064B-\u0652\u0640]/g, "").match(/[\u0621-\u064A]{3,}/g) || [];
+        for (const w0 of words) {
+          const w = en ? w0.replace(/'s$/, "") : w0; if (seen.has(w) || /^[A-Z]{2,}$/.test(w)) continue; seen.add(w);
+          if (H.spell(w) || (en && H.spell(w.toLowerCase()))) continue;
+          if (!en && pdf && spellArtefact(w, (x) => H.spell(x))) continue;
+          let sug = []; try { sug = H.suggest(w).filter((s) => !/^[أآ]ل/.test(s) || !/^ال/.test(w)).slice(0, 3); } catch (e) {}
+          list.push({n:i + 1, w, sug});
+        }
+      }
+    });
+    ex.spell = {at:Date.now(), lang:en ? "en" : "ar", list:list.slice(0, 80)};
+    S.exams[ex.id] = ex; try { await store.save(ex); } catch (e) {}
+    if (btn) toast(list.length ? "التدقيق الإملائي: " + list.length + " كلمة للمراجعة" : "التدقيق الإملائي: لا كلمات خارج المعجم");
+  } catch (e) { ex.spell = {at:Date.now(), na:true}; if (btn) toast("معجم التدقيق غير متاح في هذه النسخة (مجلد spell/)"); }
+  render();
+}
+(function () {
+  const _js = judgeExam;
+  judgeExam = function (ex) {
+    const out = _js(ex); if (!out || out.verdict === "none" || !out.groups) return out;
+    const g = out.groups.find((x) => x.t === "التدقيق اللغوي"); if (!g || !ex.spell || ex.spell.na) return out;
+    const L = ex.spell.list || [];
+    g.rows.splice(1, 0, {lvl:"ok", t:`التدقيق الإملائي بالمعجم (${ex.spell.lang === "en" ? "Hunspell en_US / en_GB" : "معجم آية سبل العربي"}): ${L.length ? L.length + " كلمة غير موجودة في المعجم تحتاج مراجعة (قد تكون علمًا أو مصطلحًا نادرًا)" : "كل الكلمات موجودة في المعجم"}.`},
+      ...L.slice(0, 40).map((x) => ({lvl:"warn", t:`الفقرة ${x.n}: «${x.w}» غير موجودة في المعجم${x.sug.length ? "؛ المقترح: " + x.sug.map((s) => "«" + s + "»").join(" أو ") : ""}.`})));
+    g.rows = g.rows.filter((r, i, a) => !(r.lvl === "ok" && /^لم تُرصد أخطاء لغوية/.test(r.t) && L.length));
+    if (L.length && out.verdict === "ok") out.verdict = "warn";
+    const A = out.groups.flatMap((x) => x.rows); out.counts = {bad:A.filter((r) => r.lvl === "bad").length, warn:A.filter((r) => r.lvl === "warn").length, ok:A.filter((r) => r.lvl === "ok").length};
+    return out;
+  };
+  const _vs = vJudge;
+  vJudge = function (ex) {
+    const out = _vs(ex); if (!(ex.items || []).length) return out;
+    if (!ex.spell && !ex._spellTried) { ex._spellTried = true; setTimeout(() => runSpell(ex, null), 50); }
+    const card = out.find((x) => x && x.textContent && x.textContent.startsWith("📝 التدقيق اللغوي"));
+    if (card) card.append(h("div", {class:"row"}, h("span", {class:"small muted"}, ex.spell ? (ex.spell.na ? "معجم التدقيق الإملائي غير متاح في هذه النسخة." : `التدقيق الإملائي بالمعجم: ${ex.spell.list.length} كلمة للمراجعة.`) : "جارٍ تحميل المعجم والتدقيق الإملائي…"),
+      ex.spell && !ex.spell.na ? h("button", {class:"btn ghost sm", type:"button", onclick:(e) => runSpell(ex, e.currentTarget)}, "🔁 إعادة التدقيق الإملائي") : null));
     return out;
   };
 })();
